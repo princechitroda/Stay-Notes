@@ -12,6 +12,9 @@ The Stay Note fragrance site: a scroll-driven WebGL story and shop. All visuals 
 - `src/scroll/` the five acts and the camera and light timeline
 - `src/gl/` renderer, studio lighting and 3D objects
 
-GitHub Pages must publish the built `dist/` folder, not the repository root.
+## Publishing
+
+`.github/workflows/publish.yml` tests and builds every push, and publishes `main` to GitHub Pages. It needs one
+setting, changed once and before the first merge: Settings > Pages > Build and deployment > Source > GitHub Actions.
 
 Add `?quality=full` or `?quality=light` to the address to pin a rendering tier while testing.
