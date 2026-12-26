@@ -12,13 +12,13 @@ export function createLoader(el, { reducedMotion }) {
   let finishing = false;
   const move = (value, duration) => gsap.to(shown, { value, duration: reducedMotion ? 0 : duration, ease: 'power2.out', overwrite: true, onUpdate: draw, onComplete: draw });
   return {
-    to: async (value, duration = 0.5) => {
+    to: async (value, duration = 0.4) => {
       if (!finishing) await move(value, duration);
     },
     async finish() {
       finishing = true;
-      await move(100, 0.35);
-      await gsap.to(el, { autoAlpha: 0, duration: reducedMotion ? 0 : 0.7, ease: 'power2.inOut' });
+      await move(100, 0.15);
+      await gsap.to(el, { autoAlpha: 0, duration: reducedMotion ? 0 : 0.45, ease: 'power2.inOut' });
       el.remove();
     },
   };

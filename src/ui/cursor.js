@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 
-const MAGNETS = '.head a, .head button, .pill button, .line-button, .row__add, .segment button, .foot a, .bag button, .bag__order';
-const CONTROLS = `${MAGNETS}, .row__name`;
+const MAGNETS = '.head a, .head button, .pill button, .hero__buy .btn, .foot a';
+const CONTROLS = 'a, button';
 
 /** A gold ring that trails the real cursor and leans towards controls. Only for a mouse, and only with motion on. */
 export function createCursor({ reducedMotion }) {

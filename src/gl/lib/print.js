@@ -20,7 +20,7 @@ export function surface(width, height, scale) {
 
 export function texture(canvas, { colour = false } = {}) {
   const t = new THREE.CanvasTexture(canvas);
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   if (colour) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

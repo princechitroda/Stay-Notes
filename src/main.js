@@ -84,6 +84,7 @@ const scroll = createScroll({
   },
   onAct: (id) => {
     act = id;
+    root.dataset.act = id;
     dress();
   },
   onTick: (time, dt) => {
@@ -124,18 +125,18 @@ async function prepare(loader) {
   let made = null;
   try {
     const { createStage } = await import('./gl/stage.js');
-    await loader.to(38, 0.25);
+    loader.to(40);
     made = createStage(canvas, timeline.state, { reducedMotion, titleBox });
-    loader.to(62);
-    await made.warm(
-      (p) => timeline.seek(p),
-      (f) => loader.to(62 + f * 34),
-    );
+    timeline.seek(0);
+    made.setScent(selected);
+    await made.prepare((f) => loader.to(40 + f * 58));
     stage = made;
     stage.setSize($('[data-size-pick][aria-pressed="true"]').dataset.sizePick);
     stage.setNote($('[data-note][aria-pressed="true"]').dataset.note);
     dress();
     document.body.style.backgroundColor = '';
+    // The other acts are made once the opening has played, or at once if the visitor is already on the move.
+    setTimeout(() => stage.finish(), 1200);
   } catch (error) {
     console.warn('3D stage unavailable', error);
     made?.dispose();
@@ -144,7 +145,7 @@ async function prepare(loader) {
   timeline.seek(progress);
 }
 
-const PATIENCE = 15000; // ms before the shop opens without waiting for the stage, which joins when it is ready
+const PATIENCE = 8000; // ms before the shop opens without waiting for the stage, which joins when it is ready
 
 async function open() {
   const loader = createLoader($('#loader'), { reducedMotion });
@@ -157,7 +158,7 @@ async function open() {
   // The sun rises and the headline arrives as the counter clears.
   const still = reducedMotion ? 0 : 1;
   if (stage && still) gsap.fromTo(stage.opening, { value: 0 }, { value: 1, duration: 2.6, ease: 'power3.out' });
-  gsap.to(root, { '--open': 1, duration: 1.6 * still, delay: 0.5 * still, ease: 'power2.out' });
+  gsap.to(root, { '--open': 1, duration: 0.9 * still, delay: 0.1 * still, ease: 'power2.out' });
 }
 open();
 

@@ -18,7 +18,7 @@ export function createFloor({ full, scenery }) {
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
-    defines: { TAPS: full ? 12 : 8, SPREAD: full ? '1.0' : '0.6' },
+    defines: { TAPS: full ? 9 : 8, SPREAD: full ? '1.0' : '0.6' },
     vertexShader: /* glsl */ `
       varying vec3 vWorld; varying vec4 vClip;
       void main() {
@@ -69,12 +69,13 @@ export function createFloor({ full, scenery }) {
 
   return {
     mesh,
+    target,
     resize(width, height) {
-      const scale = full ? 0.5 : 0.35;
+      const scale = full ? 0.5 : 0.4;
       target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
     },
     /** `aim` is the point the camera looks at. */
-    render(renderer, scene, camera, aim, state, feet) {
+    render(renderer, scene, camera, aim, state, feet, refresh) {
       mesh.visible = state.floor > 0.001;
       if (!mesh.visible) return;
       uniforms.uAmount.value = state.floor;
@@ -82,6 +83,7 @@ export function createFloor({ full, scenery }) {
       uniforms.uHorizon.value = scenery.horizon;
       feet.forEach((f, i) => uniforms.uFeet.value[i].set(f.x, f.z, f.radius, f.presence));
 
+      if (!refresh) return;
       // The camera seen in the mirror. Its picture comes out upside down, hence 1 - uv.y above.
       eye.position.copy(camera.position).setY(-camera.position.y);
       eye.lookAt(aim.x, -aim.y, aim.z);

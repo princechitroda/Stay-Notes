@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { ADD_LIGHT } from '../lib/glsl.js';
 
 /** Fine perfume mist leaving the atomiser. Positions are a function of time, so nothing is simulated on the CPU. */
 export function createMist({ full }) {
@@ -13,7 +12,6 @@ export function createMist({ full }) {
   const uniforms = { uTime: { value: 0 }, uAmount: { value: 0 }, uPixels: { value: 1 }, uTint: { value: new THREE.Color() } };
   const material = new THREE.ShaderMaterial({
     uniforms,
-    defines: full ? {} : { DIRECT: 1 },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -54,7 +52,6 @@ export function createMist({ full }) {
         float d = dot(c, c);
         if (d > 1.0) discard;
         gl_FragColor = vec4(mix(vec3(1.0, 0.93, 0.84), uTint, 0.35) * vAlpha * (1.0 - d) * (1.0 - d), 1.0);
-        ${ADD_LIGHT}
       }`,
   });
   const points = new THREE.Points(geometry, material);

@@ -5,6 +5,7 @@ import { createBag } from '../src/shop/bag.js';
 import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
 import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
 import { keepClear } from '../src/gl/effects/clear.js';
+import { createQuality, firstStep, ladder } from '../src/gl/quality.js';
 
 // Copied verbatim from the original single-file site: name, 20 ml price, 100 ml price.
 const original = [
@@ -78,5 +79,44 @@ test('any published notes belong to real perfumes', () => {
   for (const [name, notes] of Object.entries(NOTES)) {
     assert.ok(scents.some((s) => s.name === name), name);
     assert.deepEqual(Object.keys(notes).sort(), [...NOTE_KEYS].sort());
+  }
+});
+
+function run(options, frame, seconds = 30) {
+  globalThis.location = { search: '' };
+  globalThis.innerWidth = 1000;
+  globalThis.innerHeight = 900;
+  globalThis.devicePixelRatio = options.ratio;
+  globalThis.matchMedia = () => ({ matches: !options.full });
+  const seen = [];
+  const quality = createQuality(() => seen.push(quality.dpr(390, 844)));
+  for (let t = 0; t < seconds; ) {
+    const dt = frame(t, quality);
+    quality.sample(dt);
+    t += dt;
+  }
+  return { quality, end: quality.dpr(390, 844), low: Math.min(...seen, quality.dpr(390, 844)) };
+}
+
+test('sharpness: phones stay sharp, even when the browser holds them at 30 frames a second', () => {
+  const phone = { full: false, ratio: 3 };
+  assert.equal(run(phone, () => 1 / 60).end, 2.5);
+  assert.equal(run(phone, () => 1 / 30).end, 2.5);
+  assert.ok(run(phone, () => 1 / 25).low >= 1.75);
+  assert.ok(run(phone, () => 1 / 9).end < 1.75, 'a device that crawls is not mistaken for one held at 30');
+});
+
+test('sharpness: slow desktops drop their extras first, never go below the screen, and recover', () => {
+  const desktop = { full: true, ratio: 1 };
+  assert.ok(run(desktop, () => 1 / 60).end >= 1.5);
+  assert.ok(run(desktop, (t, q) => (q.detail ? 1 / 30 : 1 / 60)).end >= 1.25);
+  assert.ok(run(desktop, () => 1 / 38).low >= 1);
+  assert.ok(run(desktop, (t) => (t < 3 ? 1 / 25 : 1 / 60), 60).end >= 1.25);
+  for (const ratio of [1, 1.25, 1.5, 2, 3]) {
+    for (const full of [true, false]) {
+      const steps = ladder({ full, ratio });
+      assert.ok(steps[0].detail && steps.slice(1).every((s) => !s.detail) && steps[1].dpr === steps[0].dpr);
+      assert.ok(steps[firstStep(steps, { full, ratio })].dpr >= Math.min(ratio, 1.25));
+    }
   }
 });

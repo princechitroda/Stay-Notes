@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** A shader drawn over a whole render target (or the canvas, when target is null). */
-export function createPass({ fragmentShader, uniforms, defines = {}, toCanvas = false }) {
+export function createPass({ fragmentShader, uniforms, defines = {}, toCanvas = false, additive = false }) {
   // A single oversized triangle: no diagonal seam.
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -16,6 +16,7 @@ export function createPass({ fragmentShader, uniforms, defines = {}, toCanvas = 
     depthTest: false,
     depthWrite: false,
     toneMapped: toCanvas,
+    ...(additive && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -24,6 +25,11 @@ export function createPass({ fragmentShader, uniforms, defines = {}, toCanvas = 
   return {
     uniforms,
     material,
+    /** Start building the shader without waiting for it. */
+    compile(renderer, target) {
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    },
     render(renderer, target) {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);

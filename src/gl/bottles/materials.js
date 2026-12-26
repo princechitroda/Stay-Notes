@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { extend, STUDIO } from '../lib/glsl.js';
 
 /** Optical crystal. `foot` is the height of the solid glass base. */
-export function crystal({ foot, shoulder, thickness, full }) {
+export function crystal({ foot, shoulder, thickness }) {
   const material = new THREE.MeshPhysicalMaterial({
     color: '#ffffff',
     transmission: 0.96,
@@ -11,7 +11,6 @@ export function crystal({ foot, shoulder, thickness, full }) {
     roughness: 0.04,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
-    side: full ? THREE.DoubleSide : THREE.FrontSide,
   });
   return extend(material, {
     key: 'crystal',
@@ -119,13 +118,23 @@ export function paper({ map, finish, grain, name }) {
   return extend(material, {
     key: 'named-paper',
     uniforms: name,
-    pars: 'uniform sampler2D uNamePrev, uNameNext; uniform float uNameMix; uniform vec4 uNameBox; uniform vec3 uNameInk;',
+    pars: /* glsl */ `
+      uniform sampler2D uNamePrev, uNameNext; uniform float uNameMix; uniform vec4 uNameBox; uniform vec3 uNameInk;
+      // Four samples inside each pixel, each one mip sharper: small print stays crisp instead of smearing.
+      vec4 crisp(sampler2D image, vec2 uv, vec2 dx, vec2 dy) {
+        return 0.25 * (
+          textureGrad(image, uv + 0.125 * dx + 0.375 * dy, dx * 0.5, dy * 0.5) + textureGrad(image, uv - 0.125 * dx - 0.375 * dy, dx * 0.5, dy * 0.5) +
+          textureGrad(image, uv + 0.375 * dx - 0.125 * dy, dx * 0.5, dy * 0.5) + textureGrad(image, uv - 0.375 * dx + 0.125 * dy, dx * 0.5, dy * 0.5));
+      }
+    `,
     after: {
       map_fragment: /* glsl */ `
+        diffuseColor.rgb = diffuse * crisp(map, vMapUv, dFdx(vMapUv), dFdy(vMapUv)).rgb;
         vec2 nameUv = (vMapUv - uNameBox.xy) / uNameBox.zw;
         vec2 within = step(vec2(0.0), nameUv) * step(nameUv, vec2(1.0));
         float written = smoothstep(0.0, 1.0, (uNameMix * 1.5 - nameUv.x) * 2.0);
-        float ink = mix(texture2D(uNamePrev, nameUv).r, texture2D(uNameNext, nameUv).r, written);
+        vec2 nameDx = dFdx(nameUv), nameDy = dFdy(nameUv);
+        float ink = mix(crisp(uNamePrev, nameUv, nameDx, nameDy).r, crisp(uNameNext, nameUv, nameDx, nameDy).r, written);
         diffuseColor.rgb = mix(diffuseColor.rgb, uNameInk, ink * within.x * within.y);
       `,
     },

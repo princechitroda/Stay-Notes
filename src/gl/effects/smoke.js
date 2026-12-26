@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ADD_LIGHT, NOISE } from '../lib/glsl.js';
+import { NOISE } from '../lib/glsl.js';
 
 /**
  * Incense rising from the rock. Each strand follows a helix round the bottle: the part passing in front is
@@ -12,7 +12,7 @@ export function createSmoke({ full }) {
   for (const side of [-1, 1]) {
     const material = new THREE.ShaderMaterial({
       uniforms: { ...uniforms, uSide: { value: side } },
-      defines: { FBM_OCTAVES: 1, STRANDS: full ? 4 : 2, ...(full ? {} : { DIRECT: 1 }) },
+      defines: { FBM_OCTAVES: 1, STRANDS: full ? 4 : 2 },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -49,7 +49,6 @@ export function createSmoke({ full }) {
           // Brightest where the lamp from the top left catches it.
           vec3 gold = mix(vec3(0.95, 0.50, 0.17), vec3(1.0, 0.76, 0.45), saturate(0.5 - vPos.x * 0.22));
           gl_FragColor = vec4(gold * sum * fade * uAmount * 0.55, 1.0);
-          ${ADD_LIGHT}
         }`,
     });
     const sheet = new THREE.Mesh(geometry, material);
