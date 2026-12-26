@@ -56,11 +56,11 @@ export function createLightRig(full) {
   for (const light of [key, left, right]) light.layers.enable(REFLECTED);
   return {
     group,
-    apply(s) {
+    apply(s, rimColor) {
       key.color.set(s.keyColor);
       key.intensity = s.key;
       for (const rim of [left, right]) {
-        rim.color.set(s.rimColor);
+        rim.color.copy(rimColor);
         rim.intensity = s.rim;
       }
     },

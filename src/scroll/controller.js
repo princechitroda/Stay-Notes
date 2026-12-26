@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { ACTS, BLEND, actAt, storyProgress } from './acts.js';
+import { ACTS, BLEND, actAt, copyPresence, storyProgress } from './acts.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -10,11 +10,15 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   const lenis = reducedMotion ? null : new Lenis({ lerp: 0.1 });
   const sections = ACTS.map((a) => document.getElementById(a.id));
   let tops = [];
+  let releases = [];
   let act = null;
+  const copies = [];
   let progress = 0;
 
   const measure = () => {
     tops = sections.map((s) => s.getBoundingClientRect().top + window.scrollY);
+    // Each pane is one screen tall and pinned until its section has only that much left.
+    releases = ACTS.map((a, i) => a.to - (innerHeight / Math.max(1, sections[i].offsetHeight)) * (a.to - a.from));
   };
   const update = () => {
     progress = storyProgress(window.scrollY, tops, ScrollTrigger.maxScroll(window));
@@ -24,6 +28,13 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
       document.documentElement.dataset.tone = act.tone;
       onAct(act.id);
     }
+    ACTS.forEach((a, i) => {
+      const shown = copyPresence(progress, a, releases[i]);
+      if (shown === copies[i]) return;
+      copies[i] = shown;
+      sections[i].style.setProperty('--show', shown.toFixed(3));
+      sections[i].toggleAttribute('data-away', shown === 0);
+    });
     onProgress(progress);
   };
 
@@ -38,6 +49,18 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   });
   measure();
   update();
+
+  // The browser stops as soon as a focused control is in view, which can be before its act has appeared.
+  const events = new AbortController();
+  sections.forEach((section, i) => {
+    section.addEventListener('focusin', () => {
+      requestAnimationFrame(() => {
+        if (copies[i] === 1) return;
+        if (lenis) lenis.scrollTo(tops[i], { immediate: true, force: true });
+        else window.scrollTo(0, tops[i]);
+      });
+    }, { signal: events.signal });
+  });
 
   const tick = (time, delta) => {
     lenis?.raf(time * 1000);
@@ -61,6 +84,7 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
     resume: () => lenis?.start(),
     dispose() {
       clearTimeout(pending);
+      events.abort();
       resize.disconnect();
       gsap.ticker.remove(tick);
       trigger.kill();

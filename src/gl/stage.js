@@ -12,6 +12,8 @@ import { createMist } from './effects/mist.js';
 import { createPost } from './post.js';
 import { disposeTree } from './dispose.js';
 import { createQuality } from './quality.js';
+import { DEFAULT_SCENT, findScent } from '../data/catalog.js';
+import { NOTE_LIGHT } from '../data/notes.js';
 
 const AWAY = 9; // far enough to clear the frame
 const { clamp, lerp, smootherstep, smoothstep } = THREE.MathUtils;
@@ -55,7 +57,8 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
   const seat = new THREE.Group();
   pivot.position.y = 2.4;
   seat.position.y = -2.4;
-  seat.add(signature, travel);
+  const company = bottles.lineup.map((b) => b.group);
+  seat.add(signature, travel, ...company);
   pivot.add(seat);
 
   const basalt = createBasalt({ full });
@@ -97,10 +100,15 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
 
   // 0 shows the 20 ml on the plinth, 1 the 100 ml.
   const focus = { value: 0, target: 0 };
-  const feet = [
-    { x: 0, z: 0, radius: 1, presence: 0 },
-    { x: 0, z: 0, radius: 0.5, presence: 0 },
-  ];
+  const feet = [1, 0.5, 0.5, 0.5].map((radius) => ({ x: 0, z: 0, radius, presence: 0 }));
+
+  // Light that answers the visitor: the chosen note in the ritual act, the scent's own colour at the plinth.
+  const noteColor = new THREE.Color(NOTE_LIGHT.top);
+  const noteTarget = noteColor.clone();
+  const scentColor = new THREE.Color('#F1DFB4');
+  const scentTarget = scentColor.clone();
+  const rim = new THREE.Color();
+  const opening = { value: 1 }; // 0 to 1 as the first scene rises
 
   let width = 0;
   let height = 0;
@@ -133,7 +141,13 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     signature.position.x = state.signatureX;
     travel.position.x = state.travelX;
     travel.position.z = signature.position.z = 0.55;
-    [signature, travel].forEach((bottle, i) => {
+    company.forEach((bottle, i) => {
+      // Nearer bottles travel further, which reads as depth.
+      bottle.visible = state.lineup > 0.001 && width >= height;
+      bottle.position.set(2.32 + i * 1.12 + (1 - state.lineup) * (4.5 + i * 2.6), travel.position.y, 0.3 - i * 0.3);
+      bottle.rotation.y = -0.12 - i * 0.08 + (1 - state.lineup) * 1.4 + pointer.x * 0.12;
+    });
+    [signature, travel, ...company].forEach((bottle, i) => {
       feet[i].x = bottle.position.x;
       feet[i].z = bottle.position.z;
       feet[i].presence = bottle.visible ? Math.exp(-bottle.position.y * 2) : 0;
@@ -147,41 +161,72 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
 
   function frame() {
     const portrait = width < height;
-    const distance = state.z * Math.max(1, 0.78 / camera.aspect);
+    // On tall screens the collection keeps only the top of the frame for the bottle.
+    const docked = portrait ? state.solo : 0;
+    const distance = state.z * Math.max(1, 0.78 / camera.aspect) * (1 + 0.24 * docked) + (1 - opening.value) * 2.4;
     aim.set(0, state.ty, 0);
     camera.position.set(state.x + pointer.x * 0.35, state.y - pointer.y * 0.2, distance);
     camera.lookAt(aim);
     // Wide frames slide the subject beside the copy; tall ones lift it above.
     const dx = portrait ? 0 : -state.side * width * 0.5;
-    const dy = portrait && state.side ? height * 0.2 : 0;
+    const dy = portrait && state.side ? height * lerp(0.2, 0.235, docked) : 0;
     camera.setViewOffset(width, height, dx, dy, width, height);
     camera.updateMatrixWorld();
     return portrait;
   }
 
   return {
-    ready,
-    setScent: bottles.setScent,
+    opening,
+    setScent(scent) {
+      bottles.setScent(scent);
+      scentTarget.set(scent.liquid);
+    },
+    setNote: (key) => noteTarget.set(NOTE_LIGHT[key]),
+    /**
+     * Build every shader and upload every texture before the curtain lifts, so scrolling never stalls.
+     * `visit(progress)` moves the story; `tell(fraction)` reports how far along this is.
+     */
+    async warm(visit, tell) {
+      await ready;
+      visit(0);
+      this.setScent(findScent(DEFAULT_SCENT));
+      frame();
+      renderer.setRenderTarget(post?.target ?? null);
+      await renderer.compileAsync(scene, camera);
+      const stops = [0, 0.3, 0.5, 0.72, 0.9];
+      for (const [i, stop] of stops.entries()) {
+        if (disposed) return;
+        visit(stop);
+        this.render(0, 0, stop);
+        tell((i + 1) / stops.length);
+        await new Promise((next) => setTimeout(next));
+      }
+    },
     setSize: (size) => {
       focus.target = size === '100 ml' ? 1 : 0;
     },
     /** `progress` is story progress, 0 to 1. */
     render(now, dt, progress) {
       if (document.hidden || !width || !height) return;
-      quality.sample(dt);
+      if (dt) quality.sample(dt);
       const time = reducedMotion ? 20 : now + 20;
       const damp = 1 - Math.exp(-2.2 * dt);
       pointer.x += (pointer.tx - pointer.x) * damp;
       pointer.y += (pointer.ty - pointer.y) * damp;
 
       scene.environmentIntensity = state.env;
-      lights.apply(state);
-      bottles.light(state.backdrop, state.rimColor, state.glow);
+      const settle = reducedMotion ? 1 : 1 - Math.exp(-4 * dt);
+      noteColor.lerp(noteTarget, settle);
+      scentColor.lerp(scentTarget, settle);
+      rim.set(state.rimColor).lerp(noteColor, state.isRitual * 0.85).lerp(scentColor, state.solo * 0.6);
+      lights.apply(state, rim);
+      bottles.light(state.backdrop, rim, state.glow * lerp(0.35, 1, opening.value));
+      bottles.step(reducedMotion ? 1 : dt);
       arrange(time, dt);
       const portrait = frame();
 
       smoke.update(time, state.isStone);
-      mist.update(time, smoothstep(state.uncap, 0.3, 0.95) * state.isRitual, state.rimColor, canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)));
+      mist.update(time, smoothstep(state.uncap, 0.3, 0.95) * state.isRitual, rim, canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)));
       petals.update({
         time, dt, camera, width, height, portrait,
         presence: state.isFlora,
@@ -190,7 +235,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
         pointer: pointer.px,
       });
 
-      scenery.render(renderer, camera, state, time, pointer);
+      scenery.render(renderer, camera, { state, time, pointer, accent: rim, dawn: opening.value });
       floor.render(renderer, scene, camera, aim, state, feet);
       renderer.setRenderTarget(post?.target ?? null);
       renderer.render(scene, camera);

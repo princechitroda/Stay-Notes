@@ -66,7 +66,7 @@ export function createMist({ full }) {
       points.visible = amount > 0.001;
       uniforms.uTime.value = time;
       uniforms.uAmount.value = amount;
-      uniforms.uTint.value.set(tint);
+      uniforms.uTint.value.copy(tint);
       uniforms.uPixels.value = pixels;
     },
   };

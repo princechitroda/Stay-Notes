@@ -5,24 +5,24 @@ import { ACTS, BLEND } from './acts.js';
 // `side` slides the subject across the frame (-1 left, 1 right). Distances suit a 16:9 frame.
 const POSES = {
   halo: [
-    { x: 0, y: 2.4, z: 15.2, ty: 2.25, side: 0, roll: 0, turn: -0.18, uncap: 0 },
-    { x: 0, y: 2.1, z: 14.6, ty: 2.3, side: 0, roll: 0, turn: 0.12, uncap: 0 },
+    { x: 0, y: 2.4, z: 15.2, ty: 2.25, side: 0, roll: 0, turn: -0.18 },
+    { x: 0, y: 2.1, z: 14.6, ty: 2.3, side: 0, roll: 0, turn: 0.12 },
   ],
   stone: [
-    { x: -1.2, y: 1.7, z: 14.6, ty: 2.25, side: 0.38, roll: 0, turn: -0.35, uncap: 0 },
-    { x: 0.5, y: 1.1, z: 13.8, ty: 2.4, side: 0.38, roll: 0, turn: 0.1, uncap: 0 },
+    { x: -1.2, y: 1.7, z: 14.6, ty: 2.25, side: 0.38, roll: 0, turn: -0.35 },
+    { x: 0.5, y: 1.1, z: 13.8, ty: 2.4, side: 0.38, roll: 0, turn: 0.1 },
   ],
   flora: [
-    { x: 0, y: 2.6, z: 14, ty: 2.45, side: -0.36, roll: 0.244, turn: -0.1, uncap: 0 },
-    { x: 0.4, y: 2.8, z: 13.2, ty: 2.45, side: -0.36, roll: 0.244, turn: 0.25, uncap: 0 },
+    { x: 0, y: 2.6, z: 14, ty: 2.45, side: -0.36, roll: 0.244, turn: -0.1 },
+    { x: 0.4, y: 2.8, z: 13.2, ty: 2.45, side: -0.36, roll: 0.244, turn: 0.25 },
   ],
   ritual: [
-    { x: 0, y: 3, z: 14, ty: 2.7, side: 0.32, roll: 0, turn: -0.15, uncap: 0 },
-    { x: 0, y: 3.4, z: 16, ty: 3.15, side: 0.32, roll: 0, turn: 0.1, uncap: 1 },
+    { x: 0, y: 3, z: 14.6, ty: 2.75, side: 0.32, roll: 0, turn: -0.15 },
+    { x: 0, y: 3.2, z: 16.4, ty: 3.1, side: 0.2, roll: 0, turn: 0.1 },
   ],
   collection: [
-    { x: 0, y: 3.1, z: 16, ty: 2.1, side: -0.55, roll: 0, turn: 0, uncap: 0 },
-    { x: 0, y: 3.1, z: 16, ty: 2.1, side: -0.55, roll: 0, turn: 0, uncap: 0 },
+    { x: 0, y: 3.1, z: 16, ty: 2.1, side: -0.55, roll: 0, turn: 0 },
+    { x: 0, y: 3.1, z: 16, ty: 2.1, side: -0.55, roll: 0, turn: 0 },
   ],
 };
 
@@ -34,6 +34,9 @@ const STAGING = {
   ritual: { backdrop: '#1C1511', env: 0.85, key: 1.4, rim: 5, rimColor: '#D4A14A', keyColor: '#FFF1DC', glow: 0.6, signatureX: -0.75, travelX: 1.15, travel: 1, solo: 0, basalt: 0, travertine: 0, floor: 1, gloss: 0.5, bloom: 0.35 },
   collection: { backdrop: '#EFE7DC', env: 0.95, key: 3.9, rim: 1.2, rimColor: '#FFE2B8', keyColor: '#FFF1DE', glow: 0.2, signatureX: -0.7, travelX: -0.7, travel: 1, solo: 1, basalt: 0, travertine: 1, floor: 0, gloss: 0.4, bloom: 0.06 },
 };
+
+// The cap and the travel-size lineup move only inside the ritual act; every act starts with them at rest.
+for (const id in STAGING) Object.assign(STAGING[id], { uncap: 0, lineup: 0 });
 
 // isHalo, isStone, ...: how much of each act's backdrop is showing. They always add up to 1.
 const weightKey = (id) => `is${id[0].toUpperCase()}${id.slice(1)}`;
@@ -47,9 +50,25 @@ export function createTimeline() {
   ACTS.forEach((act, i) => {
     const end = i === ACTS.length - 1 ? 1 : act.to - BLEND;
     if (i > 0) {
-      tl.to(state, { ...POSES[act.id][0], ...STAGING[act.id], duration: BLEND, ease: 'sine.inOut' }, act.from - BLEND);
+      const { backdrop, lineup, ...staging } = STAGING[act.id];
+      const start = act.from - BLEND;
+      tl.to(state, { ...POSES[act.id][0], ...staging, duration: BLEND, ease: 'sine.inOut' }, start);
+      // The lineup clears the frame before the next set arrives.
+      tl.to(state, { lineup, duration: BLEND * 0.45, ease: 'sine.in' }, start);
+      if (act.id === 'collection') {
+        // Espresso to sand by way of sunrise: a straight mix of the two is grey.
+        tl.to(state, { backdrop: '#C48D57', duration: BLEND * 0.5, ease: 'sine.in' }, start);
+        tl.to(state, { backdrop, duration: BLEND * 0.5, ease: 'sine.out' }, start + BLEND * 0.5);
+      } else {
+        tl.to(state, { backdrop, duration: BLEND, ease: 'sine.inOut' }, start);
+      }
     }
-    tl.to(state, { ...POSES[act.id][1], duration: end - act.from }, act.from);
+    const length = end - act.from;
+    tl.to(state, { ...POSES[act.id][1], duration: length }, act.from);
+    if (act.id === 'ritual') {
+      tl.to(state, { uncap: 1, duration: length * 0.55 }, act.from + length * 0.04);
+      tl.to(state, { lineup: 1, duration: length * 0.5, ease: 'sine.out' }, act.from + length * 0.42);
+    }
   });
   return { state, seek: (p) => tl.time(p), kill: () => tl.kill() };
 }

@@ -101,9 +101,12 @@ export const brushedGold = () =>
 
 export const steel = () => new THREE.MeshStandardMaterial({ color: '#B9B4AC', metalness: 1, roughness: 0.25 });
 
-/** Printed cotton paper: the maps carry which parts are paper, ink or metallic foil. */
-export function paper({ map, finish, grain }) {
-  return new THREE.MeshStandardMaterial({
+/**
+ * Printed cotton paper: the maps carry which parts are paper, ink or metallic foil. `name` adds a label's
+ * changing name, written over from left to right.
+ */
+export function paper({ map, finish, grain, name }) {
+  const material = new THREE.MeshStandardMaterial({
     map,
     roughnessMap: finish,
     metalnessMap: finish,
@@ -111,5 +114,20 @@ export function paper({ map, finish, grain }) {
     metalness: 1,
     bumpMap: grain,
     bumpScale: 0.35,
+  });
+  if (!name) return material;
+  return extend(material, {
+    key: 'named-paper',
+    uniforms: name,
+    pars: 'uniform sampler2D uNamePrev, uNameNext; uniform float uNameMix; uniform vec4 uNameBox; uniform vec3 uNameInk;',
+    after: {
+      map_fragment: /* glsl */ `
+        vec2 nameUv = (vMapUv - uNameBox.xy) / uNameBox.zw;
+        vec2 within = step(vec2(0.0), nameUv) * step(nameUv, vec2(1.0));
+        float written = smoothstep(0.0, 1.0, (uNameMix * 1.5 - nameUv.x) * 2.0);
+        float ink = mix(texture2D(uNamePrev, nameUv).r, texture2D(uNameNext, nameUv).r, written);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uNameInk, ink * within.x * within.y);
+      `,
+    },
   });
 }

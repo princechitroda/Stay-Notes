@@ -16,9 +16,11 @@ export function createScenery({ full }) {
     uBase: { value: new THREE.Color() },
     uHalo: { value: 0 }, uStone: { value: 0 }, uFlora: { value: 0 }, uRitual: { value: 0 }, uSun: { value: 0 },
     uOrb: { value: new THREE.Vector3() }, uSubject: { value: new THREE.Vector2() }, uPointer: { value: new THREE.Vector2() },
+    uAccent: { value: new THREE.Color() }, uDawn: { value: 1 },
   };
   const pass = createPass({ fragmentShader: sceneryFragment, uniforms, defines: { FBM_OCTAVES: full ? 4 : 3 } });
   const v = new THREE.Vector3();
+  const rising = new THREE.Vector3();
   const toScreen = (point, camera) => {
     v.copy(point).project(camera);
     return [(v.x * 0.5 + 0.5) * uniforms.uAspect.value, v.y * 0.5 + 0.5];
@@ -36,7 +38,9 @@ export function createScenery({ full }) {
       uniforms.uRows.value = target.height;
       uniforms.uPortrait.value = width < height ? 1 : 0;
     },
-    render(renderer, camera, state, time, pointer) {
+    render(renderer, camera, { state, time, pointer, accent, dawn }) {
+      uniforms.uAccent.value.copy(accent);
+      uniforms.uDawn.value = dawn;
       uniforms.uTime.value = time;
       uniforms.uBase.value.set(state.backdrop);
       uniforms.uHalo.value = state.isHalo;
@@ -45,8 +49,8 @@ export function createScenery({ full }) {
       uniforms.uRitual.value = state.isRitual;
       uniforms.uSun.value = state.isCollection;
       uniforms.uPointer.value.set(pointer.x, -pointer.y);
-      const [x, y] = toScreen(ORB.position, camera);
-      const [, top] = toScreen(v.copy(ORB.position).setY(ORB.position.y + ORB.radius), camera);
+      const [x, y] = toScreen(rising.copy(ORB.position).setY(ORB.position.y - (1 - dawn) * 2.2), camera);
+      const [, top] = toScreen(rising.setY(rising.y + ORB.radius), camera);
       uniforms.uOrb.value.set(x, y, top - y);
       uniforms.uSubject.value.set(...toScreen(SUBJECT, camera));
       this.horizon = toScreen(v.copy(ORB.position).setY(0), camera)[1];

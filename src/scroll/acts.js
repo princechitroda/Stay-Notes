@@ -23,3 +23,17 @@ export function storyProgress(scroll, tops, end) {
 }
 
 export const actAt = (progress) => ACTS.find((a) => progress < a.to) ?? ACTS[ACTS.length - 1];
+
+// Story progress a block of copy takes to arrive and to leave.
+const ARRIVE = 0.015;
+const LEAVE = 0.022;
+
+/**
+ * How much of an act's copy shows, 0 to 1. It arrives as its act settles and is gone before the scene moves on,
+ * so words never cross a travelling bottle. `release` is the progress at which the pinned pane lets go.
+ */
+export function copyPresence(progress, act, release) {
+  const arrive = act.from === 0 ? 1 : (progress - act.from + ARRIVE) / ARRIVE;
+  const leave = act.to === 1 ? 1 : (Math.min(release, act.to - BLEND) + LEAVE * 0.6 - progress) / LEAVE;
+  return Math.min(1, Math.max(0, Math.min(arrive, leave)));
+}

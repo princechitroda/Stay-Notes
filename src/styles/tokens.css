@@ -1,3 +1,6 @@
+/* Registered so they can be animated. */
+@property --open { syntax: '<number>'; inherits: true; initial-value: 0; }
+
 :root {
   --obsidian: #0b0908;
   --amber: #e8a862;

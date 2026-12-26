@@ -10,15 +10,26 @@ import '@fontsource/playfair-display/400.css';
 import 'lenis/dist/lenis.css';
 import './styles/tokens.css';
 import './styles/site.css';
+import gsap from 'gsap';
 import { DEFAULT_SCENT, findScent } from './data/catalog.js';
 import { createBag } from './shop/bag.js';
 import { createShop } from './ui/shop.js';
+import { createLoader } from './ui/loader.js';
+import { createCursor } from './ui/cursor.js';
+import { splitWords } from './ui/words.js';
 import { createTimeline } from './scroll/timeline.js';
 import { createScroll } from './scroll/controller.js';
-import { createStage } from './gl/stage.js';
 
+const $ = (selector) => document.querySelector(selector);
+const root = document.documentElement;
+const canvas = $('#stage');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timeline = createTimeline();
+let stage = null;
+let flat = false; // no WebGL: the page's own background stands in for the scene
+let progress = 0;
+
+document.querySelectorAll('.pane h2, .pane .quote, #flora .verse, #manifesto').forEach(splitWords);
 
 // The Halo Flora title as laid out on screen: the lines of text, not their wider column.
 const titleLines = [...document.querySelectorAll('#flora .pane > *')].map((el) => {
@@ -38,19 +49,32 @@ const titleBox = () => {
   return box;
 };
 
-let stage = null;
-let progress = 0;
-try {
-  stage = createStage(document.getElementById('stage'), timeline.state, { reducedMotion, titleBox });
-} catch (error) {
-  // No WebGL: the backdrop colour still follows the story and the shop still sells.
-  console.warn('3D stage unavailable', error);
-}
-
 // The third act belongs to Halo Flora, so the bottle wears that label there whatever is selected.
 let selected = findScent(DEFAULT_SCENT);
 let act = null;
 const dress = () => stage?.setScent(act === 'flora' ? findScent('Halo Flora') : selected);
+
+/**
+ * On phones the stage stays pinned to the top of the screen while the collection scrolls beneath it, until the
+ * closing section pushes it away. Returns false when the canvas is completely covered and need not be drawn.
+ */
+const list = $('.shop__list');
+const about = $('.about');
+const tools = $('.tools');
+const narrow = matchMedia('(max-width: 759px)');
+function dock() {
+  const end = about.getBoundingClientRect().top;
+  if (!stage || !narrow.matches) {
+    canvas.style.clipPath = canvas.style.zIndex = '';
+    return end + innerHeight * 0.45 > 0;
+  }
+  const line = parseFloat(getComputedStyle(tools).top);
+  const docked = list.getBoundingClientRect().top <= line + 1;
+  const cut = Math.max(0, Math.min(line, end));
+  canvas.style.zIndex = docked ? 2 : '';
+  canvas.style.clipPath = docked ? `inset(0 0 ${canvas.clientHeight - cut}px 0)` : '';
+  return cut > 0;
+}
 
 const scroll = createScroll({
   reducedMotion,
@@ -63,10 +87,16 @@ const scroll = createScroll({
     dress();
   },
   onTick: (time, dt) => {
-    if (stage) stage.render(time, dt, progress);
-    else document.body.style.backgroundColor = timeline.state.backdrop;
+    const visible = dock();
+    if (flat) {
+      timeline.seek(progress); // the stage may still be warming up behind the page
+      document.body.style.backgroundColor = timeline.state.backdrop;
+    }
+    if (stage && visible) stage.render(time, dt, progress);
   },
 });
+
+const cursor = createCursor({ reducedMotion });
 const shop = createShop({
   bag: createBag(),
   scroll,
@@ -75,10 +105,66 @@ const shop = createShop({
     dress();
   },
   onSize: (size) => stage?.setSize(size),
+  onNote: (note) => stage?.setNote(note),
+  onBag: cursor.raise,
 });
 
+const reveal = new IntersectionObserver(
+  ([entry]) => {
+    if (!entry.isIntersecting) return;
+    reveal.disconnect();
+    gsap.to(entry.target, { '--show': 1, duration: reducedMotion ? 0 : 1.8, ease: 'power1.out' });
+  },
+  { threshold: 0.4 },
+);
+reveal.observe($('#manifesto'));
+
+/** Load and warm the 3D stage. Without WebGL the backdrop colour still follows the story and the shop still sells. */
+async function prepare(loader) {
+  let made = null;
+  try {
+    const { createStage } = await import('./gl/stage.js');
+    await loader.to(38, 0.25);
+    made = createStage(canvas, timeline.state, { reducedMotion, titleBox });
+    loader.to(62);
+    await made.warm(
+      (p) => timeline.seek(p),
+      (f) => loader.to(62 + f * 34),
+    );
+    stage = made;
+    stage.setSize($('[data-size-pick][aria-pressed="true"]').dataset.sizePick);
+    stage.setNote($('[data-note][aria-pressed="true"]').dataset.note);
+    dress();
+    document.body.style.backgroundColor = '';
+  } catch (error) {
+    console.warn('3D stage unavailable', error);
+    made?.dispose();
+  }
+  flat = !stage;
+  timeline.seek(progress);
+}
+
+const PATIENCE = 15000; // ms before the shop opens without waiting for the stage, which joins when it is ready
+
+async function open() {
+  const loader = createLoader($('#loader'), { reducedMotion });
+  loader.to(18);
+  scroll.pause();
+  await Promise.race([prepare(loader), new Promise((late) => setTimeout(late, PATIENCE))]);
+  flat = !stage;
+  loader.finish();
+  scroll.resume();
+  // The sun rises and the headline arrives as the counter clears.
+  const still = reducedMotion ? 0 : 1;
+  if (stage && still) gsap.fromTo(stage.opening, { value: 0 }, { value: 1, duration: 2.6, ease: 'power3.out' });
+  gsap.to(root, { '--open': 1, duration: 1.6 * still, delay: 0.5 * still, ease: 'power2.out' });
+}
+open();
+
 import.meta.hot?.dispose(() => {
+  reveal.disconnect();
   shop.dispose();
+  cursor.dispose();
   scroll.dispose();
   timeline.kill();
   stage?.dispose();

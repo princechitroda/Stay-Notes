@@ -14,7 +14,7 @@ export function createFloor({ full, scenery }) {
     uHorizon: { value: 0 },
     uAmount: { value: 0 },
     uGloss: { value: 0 },
-    uFeet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, // x, z, radius, presence
+    uFeet: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // x, z, radius, presence
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -30,7 +30,7 @@ export function createFloor({ full, scenery }) {
       #include <common>
       uniform sampler2D uScenery, uBottles;
       uniform float uHorizon, uAmount, uGloss;
-      uniform vec4 uFeet[2];
+      uniform vec4 uFeet[4];
       varying vec3 vWorld; varying vec4 vClip;
       void main() {
         vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5;
@@ -53,7 +53,7 @@ export function createFloor({ full, scenery }) {
         // The near floor falls into shade, which also keeps copy laid over it readable.
         sheen *= mix(1.0, 0.22, smoothstep(0.9, 5.0, vWorld.z));
         vec3 col = mix(sky, glass.rgb / max(glass.a, 1e-3), glass.a) * sheen + 0.006 * vec3(1.0, 0.7, 0.5);
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 4; i++) {
           float d = length(vWorld.xz - uFeet[i].xy) / uFeet[i].z;
           col *= 1.0 - uFeet[i].w * 0.7 * exp(-pow(max(d - 0.85, 0.0) * 3.2, 1.3));
         }
@@ -63,7 +63,7 @@ export function createFloor({ full, scenery }) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(60, 24), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.z = 6;
 

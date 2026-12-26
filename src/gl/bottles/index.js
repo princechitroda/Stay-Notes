@@ -3,7 +3,8 @@ import { lathe } from '../lib/profile.js';
 import { loadPrintFonts, paperGrain } from '../lib/print.js';
 import { brushedGold, crystal, ghostGlass, obsidian, paper, perfume, steel } from './materials.js';
 import { REFLECTED } from '../floor.js';
-import { createLabels } from './labels.js';
+import { createLabel20, createLabel100 } from './labels.js';
+import { findScent } from '../../data/catalog.js';
 
 const mesh = (parent, geometry, material, { y = 0, shadow = true } = {}) => {
   const m = new THREE.Mesh(geometry, material);
@@ -39,7 +40,7 @@ function createSignature({ label, grain, shared, metals, full }) {
   const nozzle = mesh(group, new THREE.CylinderGeometry(0.035, 0.035, 0.03, 24), metals.black, { y: 4.22 });
   nozzle.rotation.x = Math.PI / 2;
   nozzle.position.z = 0.185;
-  mesh(group, new THREE.CylinderGeometry(1.006, 1.006, 2.3, 96, 1, true, -1.22, 2.44), paper({ map: label.map, finish: label.finishMap, grain }), { y: 1.62 });
+  mesh(group, new THREE.CylinderGeometry(1.006, 1.006, 2.3, 96, 1, true, -1.22, 2.44), paper({ map: label.map, finish: label.finishMap, grain, name: label.uniforms }), { y: 1.62 });
 
   // The cap is a sphere with a socket cut in its base, so the open underside reads correctly.
   const cap = new THREE.Group();
@@ -75,40 +76,65 @@ function createTravel({ label, grain, shared, metals, full }) {
   mesh(group, lathe([[0, 0.27], [0.44, 0.27, 0.08], [0.44, 2.53, 0.015], [0, 2.53]]), perfume({ radius: 0.44, tube: 0.05, shared }));
   mesh(group, new THREE.CylinderGeometry(0.2, 0.2, 0.2, 48), metals.steel, { y: 2.66 });
   mesh(group, lathe([[0, 2.74], [0.385, 2.74, 0.015], [0.385, 3.94, 0.05], [0, 3.945]], 72), metals.black);
-  mesh(group, new THREE.CylinderGeometry(0.505, 0.505, 2.06, 96, 1, true, -Math.PI, Math.PI * 2), paper({ map: label.map, finish: label.finishMap, grain }), { y: 1.39 });
+  mesh(group, new THREE.CylinderGeometry(0.505, 0.505, 2.06, 96, 1, true, -Math.PI, Math.PI * 2), paper({ map: label.map, finish: label.finishMap, grain, name: label.uniforms }), { y: 1.39 });
   return { group };
 }
 
+// Scents that join the selected one in the travel-size lineup: the first two that are not already showing.
+const COMPANY = ['Aqua Desire', 'Rebel', 'Halo Flora'];
+
+/** Beer-Lambert: turn the colour seen through one bottle's width into an absorption rate. */
+function absorption(scent, target = new THREE.Vector3()) {
+  const tint = new THREE.Color(scent.liquid);
+  return target.set(-Math.log(tint.r), -Math.log(tint.g), -Math.log(tint.b)).multiplyScalar(1.6);
+}
+
 export function createBottles({ full }) {
-  const labels = createLabels(full);
   const grain = paperGrain();
   const metals = { gold: brushedGold(), steel: steel(), black: obsidian(), ghost: ghostGlass() };
-  const shared = {
-    uBackdrop: { value: new THREE.Color() },
-    uGlow: { value: new THREE.Color() },
-    uAbsorb: { value: new THREE.Vector3() },
+  const surroundings = { uBackdrop: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } };
+  const make = (build, label) => {
+    const uAbsorb = { value: new THREE.Vector3() };
+    const bottle = build({ label, grain, metals, full, shared: { ...surroundings, uAbsorb } });
+    const wanted = new THREE.Vector3();
+    return {
+      ...bottle,
+      label,
+      wear(scent) {
+        label.setName(scent.name);
+        absorption(scent, wanted);
+      },
+      step(dt) {
+        label.step(dt);
+        uAbsorb.value.lerp(wanted, 1 - Math.exp(-7 * dt));
+      },
+    };
   };
-  const signature = createSignature({ label: labels.ml100, grain, shared, metals, full });
-  const travel = createTravel({ label: labels.ml20, grain, shared, metals, full });
+  const signature = make(createSignature, createLabel100(full));
+  const travel = make(createTravel, createLabel20(full));
+  const lineup = [0, 1].map(() => make(createTravel, createLabel20(full, 0.6)));
+  const all = [signature, travel, ...lineup];
 
-  const print = () => Object.values(labels).forEach((l) => l.print());
+  const print = () => all.forEach((b) => b.label.print());
   print();
-  const tint = new THREE.Color();
   return {
     signature,
     travel,
+    lineup,
     grain,
     ready: loadPrintFonts().then(print),
+    /** Names and liquids move to the new scent over the next half second. */
     setScent(scent) {
-      Object.values(labels).forEach((l) => l.setName(scent.name));
-      // Beer-Lambert: turn the colour seen through one bottle's width into an absorption rate.
-      tint.set(scent.liquid);
-      shared.uAbsorb.value.set(-Math.log(tint.r), -Math.log(tint.g), -Math.log(tint.b)).multiplyScalar(1.6);
+      signature.wear(scent);
+      travel.wear(scent);
+      const company = COMPANY.filter((name) => name !== scent.name);
+      lineup.forEach((b, i) => b.wear(findScent(company[i])));
     },
+    step: (dt) => all.forEach((b) => b.step(dt)),
     /** What the liquid sees behind it. */
     light(backdrop, glowColor, glow) {
-      shared.uBackdrop.value.set(backdrop);
-      shared.uGlow.value.set(glowColor).multiplyScalar(glow);
+      surroundings.uBackdrop.value.set(backdrop);
+      surroundings.uGlow.value.copy(glowColor).multiplyScalar(glow);
     },
   };
 }

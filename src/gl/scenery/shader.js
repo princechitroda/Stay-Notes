@@ -10,6 +10,8 @@ uniform float uHalo, uStone, uFlora, uRitual, uSun;
 uniform vec3 uOrb;      // centre and radius, in units of screen height
 uniform vec2 uSubject;  // middle of the bottle, same units
 uniform vec2 uPointer;
+uniform vec3 uAccent;    // rim light colour, tinted by the chosen note
+uniform float uDawn;     // 0 before sunrise, 1 once the opening has played
 ${NOISE}
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -20,7 +22,8 @@ vec3 halo(vec2 p) {
   float d = length(p - uOrb.xy) / uOrb.z + (haze - 0.5) * 0.035;
   vec3 disc = mix(vec3(0.97, 0.60, 0.27), vec3(0.72, 0.25, 0.055), smoothstep(0.1, 1.0, d));
   disc *= 0.86 + 0.28 * haze;
-  float spill = exp(-max(d - 0.96, 0.0) * 2.7);
+  disc *= mix(0.12, 1.0, uDawn);
+  float spill = uDawn * exp(-max(d - 0.96, 0.0) * 2.7);
   vec3 col = uBase + vec3(0.30, 0.088, 0.016) * spill * (0.75 + 0.5 * haze);
   return mix(col, disc, 1.0 - smoothstep(0.94, 1.045, d));
 }
@@ -94,7 +97,7 @@ vec3 ritual(vec2 p) {
   vec2 to = (p - uSubject - vec2(0.0, 0.06)) * vec2(0.8, 1.0);
   float pool = exp(-dot(to, to) * 3.4);
   float air = fbm(vec3(p * 1.6, uTime * 0.03));
-  return uBase * 0.55 + vec3(0.078, 0.040, 0.022) * pool * (0.8 + 0.4 * air);
+  return uBase * 0.55 + (vec3(0.022, 0.012, 0.007) + uAccent * 0.085) * pool * (0.8 + 0.4 * air);
 }
 
 // ---- Act 5: afternoon light through leaves
@@ -123,7 +126,7 @@ vec3 sun(vec2 p) {
   // Shafts of window light at the same slant.
   float slant = dot(p, normalize(vec2(0.55, 0.84)));
   float shaft = 0.5 + 0.5 * sin(slant * 5.0 + 0.6 + sway * 6.0);
-  float amount = mix(1.0, smoothstep(0.38, 0.62, p.y), uPortrait);
+  float amount = mix(1.0, smoothstep(0.55, 0.74, p.y), uPortrait);
   vec3 col = mix(uBase, uBase * vec3(0.80, 0.755, 0.69), (1.0 - shade) * 0.78 * amount);
   return col * mix(1.0, 0.965 + 0.05 * shaft, amount);
 }

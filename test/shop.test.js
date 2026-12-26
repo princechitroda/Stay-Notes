@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
-import { ACTS, storyProgress } from '../src/scroll/acts.js';
+import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
+import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
 import { keepClear } from '../src/gl/effects/clear.js';
 
 // Copied verbatim from the original single-file site: name, 20 ml price, 100 ml price.
@@ -61,4 +62,21 @@ test('petals can never rest on the title, wherever they or it are', () => {
   }
   assert.deepEqual(keepClear(855, 360, box, pad).map(Number.isFinite), [true, true]);
   assert.deepEqual(keepClear(100, 100, box, pad), [100, 100]);
+});
+
+test('copy arrives with its act and is gone before the scene travels', () => {
+  for (const act of ACTS) {
+    const release = act.to - 0.3 * (act.to - act.from);
+    assert.equal(copyPresence(act.from + 0.001, act, release), 1, `${act.id} is readable on arrival`);
+    if (act.from) assert.equal(copyPresence(act.from - BLEND / 2, act, release), 0, `${act.id} waits for the scene`);
+    if (act.to < 1) assert.equal(copyPresence(act.to - BLEND / 2, act, release), 0, `${act.id} has left`);
+  }
+  assert.equal(copyPresence(1, ACTS[4], 0.99), 1);
+});
+
+test('any published notes belong to real perfumes', () => {
+  for (const [name, notes] of Object.entries(NOTES)) {
+    assert.ok(scents.some((s) => s.name === name), name);
+    assert.deepEqual(Object.keys(notes).sort(), [...NOTE_KEYS].sort());
+  }
 });
