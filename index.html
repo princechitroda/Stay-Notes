@@ -14,16 +14,16 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 <header class="head">
   <a class="head__mark" href="#halo">STAY NOTE</a>
-  <nav class="micro" aria-label="Main"><a class="wide" href="#stone">Story</a><a href="#collection">Collection</a></nav>
-  <button class="micro" id="bag-open" aria-haspopup="dialog">Bag (0)</button>
+  <nav class="micro" aria-label="Main"><a class="wide" href="#stone">Story</a><a href="#collection">Shop</a></nav>
+  <button class="micro" id="bag-open" data-bag aria-haspopup="dialog">Bag (0)</button>
 </header>
 <main>
   <section class="act act--first act--dark" id="halo"><div class="pane pane--hero">
     <h1><span>Crafted</span> <span>to Stay</span></h1>
     <div class="hero__buy">
-      <button class="micro line-button" data-hero-add="100 ml"></button>
-      <div class="pill"><button id="scent-prev" aria-label="Previous scent">←</button><output><span id="scent-name"></span><small class="micro" id="scent-place"></small></output><button id="scent-next" aria-label="Next scent">→</button></div>
-      <button class="micro line-button" data-hero-add="20 ml"></button>
+      <div class="pill"><button id="scent-prev" aria-label="Previous perfume">←</button><output id="scent-name"></output><button id="scent-next" aria-label="Next perfume">→</button></div>
+      <div class="hero__sizes"><button class="btn" data-hero-add="20 ml"></button><button class="btn" data-hero-add="100 ml"></button></div>
+      <a class="btn btn--gold" href="#collection">Shop all perfumes</a>
     </div>
   </div></section>
   <section class="act act--dark" id="stone"><div class="pane">
@@ -34,7 +34,7 @@
   </div></section>
   <section class="act act--dark" id="ritual"><div class="pane">
     <h2>The Uncapping Ritual</h2>
-    <div class="notes">
+    <div class="notes" id="notes" hidden>
       <div class="segment micro" role="group" aria-label="Light the scene by note"><button data-note="top" aria-pressed="true">Top</button><button data-note="heart" aria-pressed="false">Heart</button><button data-note="base" aria-pressed="false">Base</button></div>
       <p class="verse" id="note-text" aria-live="polite" hidden></p>
     </div>
@@ -44,7 +44,7 @@
       <h2>The collection</h2>
       <div class="tools">
         <input id="search" type="search" placeholder="Search a perfume" aria-label="Search a perfume" autocomplete="off">
-        <div class="segment micro" role="group" aria-label="Bottle size"><button data-size-pick="20 ml" aria-pressed="true">20 ml</button><button data-size-pick="100 ml" aria-pressed="false">100 ml</button></div>
+        <div class="segment segment--size" role="group" aria-label="Bottle size"><button data-size-pick="20 ml" aria-pressed="true">20 ml</button><button data-size-pick="100 ml" aria-pressed="false">100 ml</button></div>
       </div>
       <div id="list"></div>
     </div></div>
@@ -55,12 +55,14 @@
     </footer>
   </section>
 </main>
+<div class="bar" id="bar" hidden><span id="bar-text"></span><button class="btn btn--gold" data-bag aria-haspopup="dialog">View bag</button></div>
 <dialog class="bag" id="bag" aria-labelledby="bag-title" data-lenis-prevent>
-  <header><h2 id="bag-title">Your bag</h2><button class="micro" id="bag-close">Close</button></header>
+  <header><h2 id="bag-title">Your bag</h2><button class="btn" id="bag-close">Close</button></header>
   <ul id="bag-lines"></ul>
   <div id="bag-foot">
     <p class="bag__total"><span class="micro">Total</span><span class="verse" id="bag-total"></span></p>
-    <a class="micro bag__order" id="bag-order" target="_blank" rel="noopener">Order on WhatsApp</a>
+    <a class="btn btn--gold bag__order" id="bag-order" target="_blank" rel="noopener">Order on WhatsApp</a>
+    <p class="bag__hint">Opens WhatsApp with your order written out. Just press send.</p>
   </div>
 </dialog>
 <p class="said" id="said" role="status"></p>

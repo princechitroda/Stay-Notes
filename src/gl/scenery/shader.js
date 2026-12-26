@@ -2,11 +2,11 @@ import { NOISE } from '../lib/glsl.js';
 
 // One backdrop per act. Colours are chosen as they should appear on screen; unmap() then cancels the
 // renderer's Neutral tone mapping, so the page and the canvas agree on every flat colour.
-export const sceneryFragment = /* glsl */ `
+const COMMON = /* glsl */ `
 varying vec2 vUv;
 uniform float uTime, uAspect, uRows, uPortrait;
 uniform vec3 uBase;
-uniform float uHalo, uStone, uFlora, uRitual, uSun;
+uniform float uWeight;   // how much of this act is showing
 uniform vec3 uOrb;      // centre and radius, in units of screen height
 uniform vec2 uSubject;  // middle of the bottle, same units
 uniform vec2 uPointer;
@@ -16,6 +16,23 @@ ${NOISE}
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
+vec3 unmap(vec3 c) {
+  const float start = 0.76, d = 0.24;
+  c = max(c, 0.0);
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > 0.975) { c *= 0.975 / peak; peak = 0.975; }
+  if (peak > start) {
+    float raw = d * d / (1.0 - peak) - d + start;
+    float g = 1.0 - 1.0 / (0.15 * (raw - peak) + 1.0);
+    c = max((c - g * peak) / (1.0 - g), 0.0) * raw / peak;
+  }
+  float low = min(c.r, min(c.g, c.b));
+  return c + (low < 0.04 ? sqrt(low / 6.25) - low : 0.04);
+}
+`;
+
+const ACT = {
+  halo: /* glsl */ `
 // ---- Act 1: a low sun of amber light behind the bottles
 vec3 halo(vec2 p) {
   float haze = fbm(vec3(p * 2.4, uTime * 0.05));
@@ -27,7 +44,8 @@ vec3 halo(vec2 p) {
   vec3 col = uBase + vec3(0.30, 0.088, 0.016) * spill * (0.75 + 0.5 * haze);
   return mix(col, disc, 1.0 - smoothstep(0.94, 1.045, d));
 }
-
+`,
+  stone: /* glsl */ `
 // ---- Act 2: backlight through smoke-dark air, and a shaft of light from the top left
 vec3 stone(vec2 p) {
   float air = fbm(vec3(p * vec2(2.6, 1.8) + vec2(uTime * 0.02, -uTime * 0.035), uTime * 0.03));
@@ -42,7 +60,8 @@ vec3 stone(vec2 p) {
   float shaft = exp(-pow(across / cone, 2.0) * 1.7) * smoothstep(0.0, 0.25, along) * exp(-along * 0.75);
   return col + vec3(0.24, 0.125, 0.05) * shaft * (0.45 + 1.1 * air);
 }
-
+`,
+  flora: /* glsl */ `
 // ---- Act 3: backlit silk
 float gnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -91,7 +110,8 @@ vec3 flora(vec2 p) {
   col = mix(col, vec3(0.90, 0.72, 0.68), 0.34 * smoothstep(0.15, 1.1, p.x / uAspect));
   return col + prism(p) * vec3(0.15, 0.13, 0.15);
 }
-
+`,
+  ritual: /* glsl */ `
 // ---- Act 4: an espresso studio sweep
 vec3 ritual(vec2 p) {
   vec2 to = (p - uSubject - vec2(0.0, 0.06)) * vec2(0.8, 1.0);
@@ -99,7 +119,8 @@ vec3 ritual(vec2 p) {
   float air = fbm(vec3(p * 1.6, uTime * 0.03));
   return uBase * 0.55 + (vec3(0.022, 0.012, 0.007) + uAccent * 0.085) * pool * (0.8 + 0.4 * air);
 }
-
+`,
+  collection: /* glsl */ `
 // ---- Act 5: afternoon light through leaves
 float frond(vec2 p, float soft) {
   p.y += p.x * p.x * 0.3;
@@ -130,31 +151,18 @@ vec3 sun(vec2 p) {
   vec3 col = mix(uBase, uBase * vec3(0.80, 0.755, 0.69), (1.0 - shade) * 0.78 * amount);
   return col * mix(1.0, 0.965 + 0.05 * shaft, amount);
 }
+`,
+};
 
-vec3 unmap(vec3 c) {
-  const float start = 0.76, d = 0.24;
-  c = max(c, 0.0);
-  float peak = max(c.r, max(c.g, c.b));
-  if (peak > 0.975) { c *= 0.975 / peak; peak = 0.975; }
-  if (peak > start) {
-    float raw = d * d / (1.0 - peak) - d + start;
-    float g = 1.0 - 1.0 / (0.15 * (raw - peak) + 1.0);
-    c = max((c - g * peak) / (1.0 - g), 0.0) * raw / peak;
-  }
-  float low = min(c.r, min(c.g, c.b));
-  return c + (low < 0.04 ? sqrt(low / 6.25) - low : 0.04);
-}
+const CALL = { halo: 'halo', stone: 'stone', flora: 'flora', ritual: 'ritual', collection: 'sun' };
 
+/** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
+export const sceneryFragment = (act) => /* glsl */ `${COMMON}${ACT[act]}
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
-  vec3 col = vec3(0.0);
-  if (uHalo > 0.001) col += uHalo * halo(p);
-  if (uStone > 0.001) col += uStone * stone(p);
-  if (uFlora > 0.001) col += uFlora * flora(p);
-  if (uRitual > 0.001) col += uRitual * ritual(p);
-  if (uSun > 0.001) col += uSun * sun(p);
+  vec3 col = ${CALL[act]}(p);
   // Dither in proportion to brightness: enough to break up bands, too little to speckle the darks.
   col *= 1.0 + (hash13(vec3(gl_FragCoord.xy, 1.0)) - 0.5) * 0.025;
-  gl_FragColor = vec4(unmap(col), 1.0);
+  gl_FragColor = vec4(unmap(col), 1.0) * uWeight;
 }
 `;

@@ -42,8 +42,8 @@ void main() {
 }`;
 
 /** Bloom and film grain. The scene is drawn into `target`, then finished onto the canvas. */
-export function createPost() {
-  const target = createTarget({ depthBuffer: true, samples: 4 });
+export function createPost({ samples }) {
+  const target = createTarget({ depthBuffer: true, samples });
   const mips = Array.from({ length: LEVELS }, () => ({ down: createTarget(), up: createTarget() }));
   const down = createPass({ fragmentShader: DOWN, uniforms: { uSource: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0 } } });
   const up = createPass({ fragmentShader: UP, uniforms: { uSource: { value: null }, uBelow: { value: null }, uTexel: { value: new THREE.Vector2() } } });
@@ -56,6 +56,7 @@ export function createPost() {
 
   return {
     target,
+    compile: (renderer) => Promise.all([down.compile(renderer, mips[0].down), up.compile(renderer, mips[0].up), finish.compile(renderer, null)]),
     resize(width, height) {
       target.setSize(width, height);
       mips.forEach(({ down: d, up: u }, i) => {

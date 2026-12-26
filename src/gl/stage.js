@@ -12,9 +12,10 @@ import { createMist } from './effects/mist.js';
 import { createPost } from './post.js';
 import { disposeTree } from './dispose.js';
 import { createQuality } from './quality.js';
-import { DEFAULT_SCENT, findScent } from '../data/catalog.js';
 import { NOTE_LIGHT } from '../data/notes.js';
 
+// Which part of the timeline's state says that an act is showing.
+const SHOWN = { halo: 'isHalo', stone: 'isStone', flora: 'isFlora', ritual: 'isRitual', collection: 'isCollection' };
 const AWAY = 9; // far enough to clear the frame
 const { clamp, lerp, smootherstep, smoothstep } = THREE.MathUtils;
 
@@ -24,6 +25,18 @@ function place(object, presence, away) {
   object.position.y = (1 - smootherstep(presence, 0, 1)) * away;
 }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const idle = () => new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(done, { timeout: 400 }) : setTimeout(done, 60)));
+
+/** Every texture used below `root`. */
+function images(root) {
+  const found = new Set();
+  root.traverse((o) => {
+    for (const m of [o.material].flat()) for (const v of Object.values(m ?? {})) if (v?.isTexture && v.image) found.add(v);
+  });
+  return found;
+}
+
 /**
  * The single persistent canvas. Throws if WebGL is unavailable; the shop works without it.
  * `titleBox` returns the Halo Flora title's rectangle, which petals must not cover.
@@ -31,12 +44,13 @@ function place(object, presence, away) {
 export function createStage(canvas, state, { reducedMotion, titleBox }) {
   const quality = createQuality(() => resize());
   const { full } = quality;
-  // On the full tier the scene is antialiased in its own buffer before bloom.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !full, powerPreference: 'high-performance' });
+  // The scene is antialiased in its own buffer, then finished onto the canvas.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   // Neutral keeps the label ivory, foil and backdrop colours true; it only rolls off the highlights.
   renderer.toneMapping = THREE.NeutralToneMapping;
+  // Checking for errors makes the browser wait for each shader in turn.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
-  renderer.transmissionResolutionScale = full ? 1 : 0.5;
 
   const scene = new THREE.Scene();
   const environment = createStudioEnvironment(renderer);
@@ -47,7 +61,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
   const aim = new THREE.Vector3();
   const lights = createLightRig(full);
   const floor = createFloor({ full, scenery });
-  const post = full ? createPost() : null;
+  const post = createPost({ samples: full ? 4 : 2 });
 
   const bottles = createBottles({ full });
   const signature = bottles.signature.group;
@@ -57,37 +71,63 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
   const seat = new THREE.Group();
   pivot.position.y = 2.4;
   seat.position.y = -2.4;
-  const company = bottles.lineup.map((b) => b.group);
-  seat.add(signature, travel, ...company);
+  seat.add(signature, travel);
   pivot.add(seat);
 
-  const basalt = createBasalt({ full });
-  const travertine = new THREE.Group();
-  travertine.add(createTravertine({ full, radius: 2.55, height: 6 }));
-  const { box, print } = createBox({ grain: bottles.grain, full });
-  // One design, two sizes: each bottle brings its own box.
-  const boxes = { signature: new THREE.Group(), travel: new THREE.Group() };
-  boxes.signature.add(box);
-  boxes.travel.add(box.clone());
-  boxes.signature.children[0].scale.setScalar(2.02);
-  boxes.travel.children[0].scale.setScalar(1.52);
-  for (const b of Object.values(boxes)) {
-    b.position.set(0.95, 0, -0.85);
-    b.rotation.y = -0.34;
-    travertine.add(b);
+  scene.add(lights.group, floor.mesh, pivot);
+
+  // Everything the first act does not need is made afterwards, so the page opens sooner. Each entry returns the
+  // objects it added. An act reached early is simply made on the spot.
+  const set = { company: [] };
+  const BUILD = {
+    halo: () => [],
+    stone() {
+      set.basalt = createBasalt({ full });
+      set.smoke = createSmoke({ full });
+      scene.add(set.basalt, set.smoke.group);
+      return [set.basalt, set.smoke.group];
+    },
+    flora() {
+      set.petals = createPetals();
+      scene.add(set.petals.group);
+      return [set.petals.group];
+    },
+    ritual() {
+      set.company = bottles.addLineup();
+      set.mist = createMist({ full });
+      set.mist.points.position.set(0, 4.22, 0.2);
+      seat.add(...set.company);
+      signature.add(set.mist.points);
+      return [...set.company, set.mist.points, ...bottles.signature.works];
+    },
+    collection: buildPlinth,
+  };
+  const built = {};
+  const make = (act) => (built[act] ??= BUILD[act]());
+
+  function buildPlinth() {
+    const travertine = new THREE.Group();
+    travertine.add(createTravertine({ full, radius: 2.55, height: 6 }));
+    const { box, print } = createBox({ grain: bottles.grain, full });
+    // One design, two sizes: each bottle brings its own box.
+    const boxes = { signature: new THREE.Group(), travel: new THREE.Group() };
+    boxes.signature.add(box);
+    boxes.travel.add(box.clone());
+    boxes.signature.children[0].scale.setScalar(2.02);
+    boxes.travel.children[0].scale.setScalar(1.52);
+    for (const b of Object.values(boxes)) {
+      b.position.set(0.95, 0, -0.85);
+      b.rotation.y = -0.34;
+      travertine.add(b);
+    }
+    Object.assign(set, { travertine, boxes });
+    bottles.ready.then(print);
+    scene.add(travertine);
+    return [travertine];
   }
 
-  const smoke = createSmoke({ full });
-  const petals = createPetals();
-  const mist = createMist({ full });
-  mist.points.position.set(0, 4.22, 0.2);
-  signature.add(mist.points);
-  scene.add(lights.group, floor.mesh, pivot, basalt, travertine, smoke.group, petals.group);
-
   let disposed = false;
-  const ready = bottles.ready.then(() => {
-    if (!disposed) print();
-  });
+  let turnOf = 0;
 
   const pointer = { x: 0, y: 0, tx: 0, ty: 0, px: null };
   const onPointer = (e) => {
@@ -116,10 +156,11 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height) return;
-    renderer.setPixelRatio(quality.dpr);
+    renderer.setPixelRatio(quality.dpr(width, height));
+    renderer.transmissionResolutionScale = quality.detail ? 0.6 : 0.4; // only the liquid is seen through it
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    for (const part of [scenery, floor, post]) part?.resize(canvas.width, canvas.height);
+    for (const part of [scenery, floor, post]) part.resize(canvas.width, canvas.height, quality.detail);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -134,20 +175,22 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
 
     place(signature, lerp(1, big, state.solo), AWAY);
     place(travel, lerp(state.travel, small, state.solo), AWAY);
-    place(boxes.signature, big, AWAY);
-    place(boxes.travel, small, AWAY);
-    place(basalt, state.basalt, -AWAY);
-    place(travertine, state.travertine, -AWAY);
+    if (set.basalt) place(set.basalt, state.basalt, -AWAY);
+    if (set.travertine) {
+      place(set.travertine, state.travertine, -AWAY);
+      place(set.boxes.signature, big, AWAY);
+      place(set.boxes.travel, small, AWAY);
+    }
     signature.position.x = state.signatureX;
     travel.position.x = state.travelX;
     travel.position.z = signature.position.z = 0.55;
-    company.forEach((bottle, i) => {
+    set.company.forEach((bottle, i) => {
       // Nearer bottles travel further, which reads as depth.
       bottle.visible = state.lineup > 0.001 && width >= height;
       bottle.position.set(2.32 + i * 1.12 + (1 - state.lineup) * (4.5 + i * 2.6), travel.position.y, 0.3 - i * 0.3);
       bottle.rotation.y = -0.12 - i * 0.08 + (1 - state.lineup) * 1.4 + pointer.x * 0.12;
     });
-    [signature, travel, ...company].forEach((bottle, i) => {
+    [signature, travel, ...set.company].forEach((bottle, i) => {
       feet[i].x = bottle.position.x;
       feet[i].z = bottle.position.z;
       feet[i].presence = bottle.visible ? Math.exp(-bottle.position.y * 2) : 0;
@@ -163,17 +206,24 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     const portrait = width < height;
     // On tall screens the collection keeps only the top of the frame for the bottle.
     const docked = portrait ? state.solo : 0;
-    const distance = state.z * Math.max(1, 0.78 / camera.aspect) * (1 + 0.24 * docked) + (1 - opening.value) * 2.4;
+    const distance = state.z * Math.max(1, 0.78 / camera.aspect) * (1 + (0.42 + 0.5 * focus.value) * docked + (portrait ? 0.14 * state.isRitual : 0)) + (1 - opening.value) * 2.4;
     aim.set(0, state.ty, 0);
     camera.position.set(state.x + pointer.x * 0.35, state.y - pointer.y * 0.2, distance);
     camera.lookAt(aim);
     // Wide frames slide the subject beside the copy; tall ones lift it above.
     const dx = portrait ? 0 : -state.side * width * 0.5;
-    const dy = portrait && state.side ? height * lerp(0.2, 0.235, docked) : 0;
+    const dy = portrait ? height * lerp(state.side ? 0.2 : 0.07, 0.28, docked) : 0;
     camera.setViewOffset(width, height, dx, dy, width, height);
     camera.updateMatrixWorld();
     return portrait;
   }
+
+  const compile = (object) => {
+    renderer.setRenderTarget(post.target);
+    const done = renderer.compileAsync(object, camera, scene);
+    renderer.setRenderTarget(null);
+    return done;
+  };
 
   return {
     opening,
@@ -182,24 +232,35 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
       scentTarget.set(scent.liquid);
     },
     setNote: (key) => noteTarget.set(NOTE_LIGHT[key]),
-    /**
-     * Build every shader and upload every texture before the curtain lifts, so scrolling never stalls.
-     * `visit(progress)` moves the story; `tell(fraction)` reports how far along this is.
-     */
-    async warm(visit, tell) {
-      await ready;
-      visit(0);
-      this.setScent(findScent(DEFAULT_SCENT));
+    /** Make the first act ready to show. Its shaders are built side by side, off the main thread where possible. */
+    async prepare(tell) {
       frame();
-      renderer.setRenderTarget(post?.target ?? null);
-      await renderer.compileAsync(scene, camera);
-      const stops = [0, 0.3, 0.5, 0.72, 0.9];
-      for (const [i, stop] of stops.entries()) {
+      scenery.compile(renderer, 'halo');
+      const shaders = Promise.all([compile(scene), post.compile(renderer)]);
+      tell(0.3);
+      // The labels are repainted whenever the fonts arrive, so a slow font never holds the page back.
+      await Promise.all([shaders, Promise.race([bottles.ready, pause(1500)])]);
+      tell(0.8);
+      this.render(0, 0, 0);
+      await pause(0);
+      tell(1);
+    },
+    /** Make the remaining acts, one at a time, while the first is on screen. */
+    async finish() {
+      for (const act of ['stone', 'flora', 'ritual', 'collection']) {
+        await idle();
         if (disposed) return;
-        visit(stop);
-        this.render(0, 0, stop);
-        tell((i + 1) / stops.length);
-        await new Promise((next) => setTimeout(next));
+        const objects = make(act);
+        await idle();
+        if (disposed) return;
+        await Promise.all([scenery.compile(renderer, act), ...objects.map((o) => compile(o))]);
+        for (const o of objects) {
+          for (const image of images(o)) {
+            await idle();
+            if (disposed) return;
+            renderer.initTexture(image);
+          }
+        }
       }
     },
     setSize: (size) => {
@@ -209,6 +270,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     render(now, dt, progress) {
       if (document.hidden || !width || !height) return;
       if (dt) quality.sample(dt);
+      for (const act in SHOWN) if (state[SHOWN[act]] > 0.001) make(act);
       const time = reducedMotion ? 20 : now + 20;
       const damp = 1 - Math.exp(-2.2 * dt);
       pointer.x += (pointer.tx - pointer.x) * damp;
@@ -225,9 +287,9 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
       arrange(time, dt);
       const portrait = frame();
 
-      smoke.update(time, state.isStone);
-      mist.update(time, smoothstep(state.uncap, 0.3, 0.95) * state.isRitual, rim, canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)));
-      petals.update({
+      set.smoke?.update(time, state.isStone);
+      set.mist?.update(time, smoothstep(state.uncap, 0.3, 0.95) * state.isRitual, rim, canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)));
+      set.petals?.update({
         time, dt, camera, width, height, portrait,
         presence: state.isFlora,
         travel: clamp((progress - 0.4) / 0.2, 0, 1),
@@ -236,17 +298,17 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
       });
 
       scenery.render(renderer, camera, { state, time, pointer, accent: rim, dawn: opening.value });
-      floor.render(renderer, scene, camera, aim, state, feet);
-      renderer.setRenderTarget(post?.target ?? null);
+      floor.render(renderer, scene, camera, aim, state, feet, quality.detail || turnOf++ % 2 === 0);
+      renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
-      post?.render(renderer, state.bloom, !reducedMotion);
+      post.render(renderer, state.bloom, !reducedMotion);
     },
     dispose() {
       disposed = true;
       observer.disconnect();
       removeEventListener('pointermove', onPointer);
       disposeTree(scene);
-      for (const part of [scenery, floor, post, environment, renderer]) part?.dispose();
+      for (const part of [scenery, floor, post, environment, renderer]) part.dispose();
     },
   };
 }

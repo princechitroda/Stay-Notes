@@ -20,6 +20,7 @@ export function createBag() {
   const bag = {
     add: (name, size) => change(name, size, 1),
     remove: (name, size) => change(name, size, -1),
+    quantity: (name, size) => quantities.get(key(name, size))?.quantity ?? 0,
     lines: () => [...quantities.values()],
     count: () => bag.lines().reduce((n, l) => n + l.quantity, 0),
     total: () => bag.lines().reduce((n, l) => n + l.quantity * l.price, 0),

@@ -117,5 +117,6 @@ export function createLabel(art, scale) {
   };
 }
 
-export const createLabel100 = (full) => createLabel(LABEL_100, full ? 2 : 1);
-export const createLabel20 = (full, scale = 1) => createLabel(LABEL_20, (full ? 1.5 : 1) * scale);
+// Sized to stay finer than the screen at the closest view; anything larger only slows the opening.
+export const createLabel100 = () => createLabel(LABEL_100, 1.25);
+export const createLabel20 = (scale = 1.25) => createLabel(LABEL_20, scale);

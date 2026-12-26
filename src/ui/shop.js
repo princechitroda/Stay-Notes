@@ -14,13 +14,13 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   function select(scent) {
     current = scent;
     $('scent-name').textContent = scent.name;
-    $('scent-place').textContent = `${String(scents.indexOf(scent) + 1).padStart(2, '0')} / ${scents.length}`;
     drawNote();
     for (const s of SIZES) {
       const button = document.querySelector(`[data-hero-add="${s}"]`);
       clearTimeout(button.timer);
       button.label = undefined;
       button.textContent = `Add ${s} · ₹${scent.prices[s]}`;
+      button.setAttribute('aria-label', `Add ${scent.name}, ${s}, ₹${scent.prices[s]}, to bag`);
     }
     for (const row of document.querySelectorAll('[data-scent]')) {
       row.toggleAttribute('data-active', row.dataset.scent === scent.name);
@@ -28,24 +28,37 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
     onScent(scent);
   }
 
-  // Shows a perfume's notes once they have been added to the catalogue; until then only the light changes.
+  // The selector appears only for perfumes whose notes have been added.
   function drawNote() {
-    const text = NOTES[current.name]?.[note];
-    $('note-text').textContent = text ?? '';
-    $('note-text').hidden = !text;
+    const notes = NOTES[current.name];
+    $('notes').hidden = !notes;
+    $('note-text').hidden = !notes;
+    $('note-text').textContent = notes?.[note] ?? '';
   }
 
-  /** Confirm on the button itself, and out loud for screen readers. */
-  function add(name, bottle, button) {
-    bag.add(name, bottle);
+  const announce = (name, bottle) => {
     $('said').textContent = `${name}, ${bottle}, added to your bag. ${bag.count()} in total.`;
-    clearTimeout(button.timer);
-    button.label ??= button.textContent;
-    button.textContent = 'Added';
-    button.timer = setTimeout(() => {
-      button.textContent = button.label;
-      button.label = undefined;
-    }, 1100);
+  };
+
+  const stepper = (name, bottle, quantity) => `<span class="qty">
+    <button data-step="-1" aria-label="One less ${name}, ${bottle}">−</button><b>${quantity}</b><button data-step="1" aria-label="One more ${name}, ${bottle}">+</button></span>`;
+
+  /** A row offers "Add" until the perfume is in the bag, and then its quantity. */
+  function rowControl(name) {
+    const quantity = bag.quantity(name, size);
+    return quantity ? stepper(name, size, quantity) : `<button class="btn" data-step="1" data-add aria-label="Add ${name}, ${size}, to bag">Add</button>`;
+  }
+
+  /** Redraw the controls in the list, keeping the keyboard where it was. */
+  function drawControls() {
+    for (const cell of document.querySelectorAll('.row__buy')) {
+      const html = rowControl(cell.closest('[data-scent]').dataset.scent);
+      if (cell.source === html) continue;
+      const by = cell.contains(document.activeElement) && document.activeElement.dataset.step;
+      cell.source = html;
+      cell.innerHTML = html;
+      if (by) (cell.querySelector(`[data-step="${by}"]`) ?? cell.querySelector('button')).focus();
+    }
   }
 
   function drawCollection() {
@@ -58,22 +71,27 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
       html += `<div class="row" data-scent="${s.name}"${s === current ? ' data-active' : ''}>
         <button class="row__name" data-pick>${s.name}</button>
         <span class="row__price">₹${p}</span>
-        <button class="micro row__add" data-add aria-label="Add ${s.name}, ${size}, to bag">+ Add</button></div>`;
+        <span class="row__buy"></span></div>`;
     }
     $('list').innerHTML = html || '<p class="empty">No perfume by that name. Clear the search to see all.</p>';
+    drawControls();
   }
 
   function drawBag() {
     const count = bag.count();
     $('bag-open').textContent = `Bag (${count})`;
+    $('bag-open').toggleAttribute('data-full', count > 0);
+    $('bar').hidden = !count;
+    $('bar-text').textContent = `${count} ${count === 1 ? 'item' : 'items'} · ₹${bag.total()}`;
+    drawControls();
     $('bag-total').textContent = `₹${bag.total()}`;
     $('bag-order').href = bag.orderUrl();
     $('bag-lines').innerHTML = count
       ? bag.lines().map((l) => `<li data-name="${l.name}" data-size="${l.size}">
-          <span class="line__name"><i style="background:${findScent(l.name).liquid}"></i>${l.name}</span><span class="micro">${l.size}</span>
-          <span class="line__qty"><button data-step="-1" aria-label="One less ${l.name}, ${l.size}">−</button>${l.quantity}<button data-step="1" aria-label="One more ${l.name}, ${l.size}">+</button></span>
+          <span class="line__name"><i style="background:${findScent(l.name).liquid}"></i>${l.name}</span><span>${l.size}</span>
+          ${stepper(l.name, l.size, l.quantity)}
           <span>₹${l.quantity * l.price}</span></li>`).join('')
-      : '<li class="empty">Your bag is empty. Add a scent to order.</li>';
+      : '<li class="empty"><p>Your bag is empty.</p><button class="btn btn--gold" data-browse>Shop all perfumes</button></li>';
     $('bag-foot').hidden = !count;
   }
 
@@ -81,7 +99,17 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   on($('scent-prev'), 'click', () => step(-1));
   on($('scent-next'), 'click', () => step(1));
   for (const b of document.querySelectorAll('[data-hero-add]')) {
-    on(b, 'click', () => add(current.name, b.dataset.heroAdd, b));
+    on(b, 'click', () => {
+      bag.add(current.name, b.dataset.heroAdd);
+      announce(current.name, b.dataset.heroAdd);
+      clearTimeout(b.timer);
+      b.label ??= b.textContent;
+      b.textContent = 'Added to bag ✓';
+      b.timer = setTimeout(() => {
+        b.textContent = b.label;
+        b.label = undefined;
+      }, 1500);
+    });
   }
   for (const b of document.querySelectorAll('[data-note]')) {
     on(b, 'click', () => {
@@ -104,8 +132,11 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   on($('list'), 'click', (e) => {
     const name = e.target.closest('[data-scent]')?.dataset.scent;
     if (!name) return;
-    const button = e.target.closest('[data-add]');
-    if (button) add(name, size, button);
+    const by = e.target.dataset.step;
+    if (by === '1') {
+      bag.add(name, size);
+      announce(name, size);
+    } else if (by) bag.remove(name, size);
     select(findScent(name));
   });
   on($('list'), 'pointerover', (e) => {
@@ -119,17 +150,24 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   });
 
   const drawer = $('bag');
-  on($('bag-open'), 'click', () => {
-    drawer.showModal();
-    onBag();
-    scroll.pause();
-  });
+  for (const b of document.querySelectorAll('[data-bag]')) {
+    on(b, 'click', () => {
+      drawer.showModal();
+      onBag();
+      scroll.pause();
+    });
+  }
   on(drawer, 'close', () => scroll.resume());
   on($('bag-close'), 'click', () => drawer.close());
   on(drawer, 'click', (e) => {
     if (e.target === drawer) drawer.close();
   });
   on($('bag-lines'), 'click', (e) => {
+    if (e.target.closest('[data-browse]')) {
+      drawer.close();
+      scroll.scrollTo($('collection'));
+      return;
+    }
     const by = e.target.dataset.step;
     if (!by) return;
     const { name, size: lineSize } = e.target.closest('li').dataset;

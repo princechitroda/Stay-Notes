@@ -44,7 +44,7 @@ export function createLightRig(full) {
   const key = new THREE.DirectionalLight();
   key.position.set(-4, 7, 5);
   key.castShadow = true;
-  key.shadow.mapSize.setScalar(full ? 2048 : 1024);
+  key.shadow.mapSize.setScalar(full ? 1536 : 1024);
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 6, bottom: -5, near: 1, far: 20 });
   key.shadow.normalBias = 0.03;
   key.shadow.radius = 9;

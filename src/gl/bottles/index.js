@@ -25,7 +25,7 @@ function blow(parent, geometry, glass, ghost) {
 /** 100 ml: heavy foot, round shoulders, flared glass lip, gold atomiser and a sphere cap that lifts off. */
 function createSignature({ label, grain, shared, metals, full }) {
   const group = new THREE.Group();
-  const glass = crystal({ foot: 0.34, shoulder: 3, thickness: 0.35, full });
+  const glass = crystal({ foot: 0.34, shoulder: 3, thickness: 0.35 });
   blow(group, lathe([
     [0, 0], [1, 0, 0.1], [1, 3.16, 0.36], [0.46, 3.38, 0.12], [0.44, 3.6, 0.08],
     [0.71, 3.68, 0.05], [0.71, 3.83, 0.06], [0.37, 3.85, 0.02], [0.35, 3.62],
@@ -33,7 +33,7 @@ function createSignature({ label, grain, shared, metals, full }) {
   mesh(group, lathe([[0, 0.34], [0.89, 0.34, 0.12], [0.89, 2.98, 0.025], [0, 2.98]]), perfume({ radius: 0.89, tube: 0.05, shared }));
   mesh(group, new THREE.CylinderGeometry(0.032, 0.032, 0.76, 16), metals.steel, { y: 3.34 });
   // Foil collar and actuator, hidden inside the cap until it lifts.
-  mesh(group, lathe([
+  const collar = mesh(group, lathe([
     [0, 3.62], [0.345, 3.62, 0.02], [0.345, 3.88, 0.03], [0.26, 3.9, 0.02], [0.25, 4.04, 0.03],
     [0.19, 4.06, 0.02], [0.19, 4.36, 0.05], [0, 4.37],
   ], 72), metals.gold);
@@ -54,10 +54,13 @@ function createSignature({ label, grain, shared, metals, full }) {
   cap.position.y = seat;
   group.add(cap);
 
+  const works = [collar, nozzle];
   return {
     group,
+    works,
     /** 0 is capped; 1 is lifted clear and leaning, held in the air beside the atomiser. */
     uncap(t) {
+      for (const part of works) part.visible = t > 0.001;
       const lift = THREE.MathUtils.smootherstep(t, 0.05, 0.75);
       const lean = THREE.MathUtils.smootherstep(t, 0.4, 1);
       cap.position.set(lean * 0.42, seat + lift * 1.12, 0);
@@ -69,7 +72,7 @@ function createSignature({ label, grain, shared, metals, full }) {
 /** 20 ml: the slim round travel bottle with its tall cap and full-wrap label. */
 function createTravel({ label, grain, shared, metals, full }) {
   const group = new THREE.Group();
-  const glass = crystal({ foot: 0.28, shoulder: 2.5, thickness: 0.2, full });
+  const glass = crystal({ foot: 0.28, shoulder: 2.5, thickness: 0.2 });
   blow(group, lathe([
     [0, 0], [0.5, 0, 0.07], [0.5, 2.68, 0.17], [0.31, 2.7, 0.03], [0.3, 2.78],
   ], full ? 96 : 64), glass, metals.ghost);
@@ -110,10 +113,12 @@ export function createBottles({ full }) {
       },
     };
   };
-  const signature = make(createSignature, createLabel100(full));
-  const travel = make(createTravel, createLabel20(full));
-  const lineup = [0, 1].map(() => make(createTravel, createLabel20(full, 0.6)));
-  const all = [signature, travel, ...lineup];
+  const signature = make(createSignature, createLabel100());
+  const travel = make(createTravel, createLabel20());
+  const lineup = [];
+  const all = [signature, travel];
+  let current = null;
+  const company = () => lineup.forEach((b, i) => b.wear(findScent(COMPANY.filter((name) => name !== current.name)[i])));
 
   const print = () => all.forEach((b) => b.label.print());
   print();
@@ -123,12 +128,23 @@ export function createBottles({ full }) {
     lineup,
     grain,
     ready: loadPrintFonts().then(print),
+    /** The two extra travel bottles, needed only by the ritual act. */
+    addLineup() {
+      for (let i = 0; i < 2; i++) {
+        const bottle = make(createTravel, createLabel20(0.8));
+        bottle.label.print();
+        lineup.push(bottle);
+        all.push(bottle);
+      }
+      company();
+      return lineup.map((b) => b.group);
+    },
     /** Names and liquids move to the new scent over the next half second. */
     setScent(scent) {
       signature.wear(scent);
       travel.wear(scent);
-      const company = COMPANY.filter((name) => name !== scent.name);
-      lineup.forEach((b, i) => b.wear(findScent(company[i])));
+      current = scent;
+      company();
     },
     step: (dt) => all.forEach((b) => b.step(dt)),
     /** What the liquid sees behind it. */
