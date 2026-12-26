@@ -13,3 +13,5 @@ The Stay Note fragrance site: a scroll-driven WebGL story and shop. All visuals 
 - `src/gl/` renderer, studio lighting and 3D objects
 
 GitHub Pages must publish the built `dist/` folder, not the repository root.
+
+Add `?quality=full` or `?quality=light` to the address to pin a rendering tier while testing.

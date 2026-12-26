@@ -29,6 +29,8 @@ export function createBasalt({ full }) {
     const slab = noise.noise(v.x * 1.1 + 20, v.y * 3.4, v.z * 1.1) * 0.22;
     const swell = 1 + crag * 0.36 + slab;
     v.set(v.x * 2.35 * swell * flat, v.y * 2.3 * swell - 1.35, v.z * 2 * swell * flat);
+    // Below the first ledge the stone runs down out of frame, so tall screens never see its underside.
+    if (v.y < -1.3) v.y = -1.3 + (v.y + 1.3) * 3.2;
     const reach = Math.hypot(v.x, v.z);
     const wear = THREE.MathUtils.smoothstep(reach, 1.05, 1.9);
     const top = wear * (ridged(v.x * 1.1, 4, v.z * 1.1) - 0.8) * 0.75;

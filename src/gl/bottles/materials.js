@@ -90,11 +90,14 @@ export function perfume({ radius, tube, shared }) {
   });
 }
 
+export const ghostGlass = () =>
+  new THREE.MeshStandardMaterial({ color: '#FFE3BF', roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false });
+
 export const obsidian = () =>
   new THREE.MeshPhysicalMaterial({ color: '#040303', roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03 });
 
 export const brushedGold = () =>
-  new THREE.MeshPhysicalMaterial({ color: '#D9A650', metalness: 1, roughness: 0.3, anisotropy: 0.75 });
+  new THREE.MeshPhysicalMaterial({ color: '#D8A25C', metalness: 1, roughness: 0.3, anisotropy: 0.75 });
 
 export const steel = () => new THREE.MeshStandardMaterial({ color: '#B9B4AC', metalness: 1, roughness: 0.25 });
 

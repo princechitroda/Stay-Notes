@@ -44,6 +44,17 @@ vec3 studioLight(vec3 dir, float rough) {
 }
 `;
 
+// Ends an additive shader. Drawn straight to the canvas (DIRECT), light is being added to already encoded
+// pixels, so encoding it again would make it far too bright.
+export const ADD_LIGHT = /* glsl */ `
+#ifdef DIRECT
+  gl_FragColor.rgb *= 1.1;
+#else
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+#endif
+`;
+
 /**
  * Add code to a built-in material. `after` maps a shader chunk name to code placed after it.
  * Every patched shader gets vObj: the position in the object's own space.

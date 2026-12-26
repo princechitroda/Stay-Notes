@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REFLECTED } from './floor.js';
 
 // A photographic studio built from planes, baked once to a PMREM environment.
 // [x, y, z, width, height, intensity, colour]
@@ -52,6 +53,7 @@ export function createLightRig(full) {
   const right = new THREE.DirectionalLight();
   right.position.set(5, 3, -6);
   group.add(key, left, right);
+  for (const light of [key, left, right]) light.layers.enable(REFLECTED);
   return {
     group,
     apply(s) {

@@ -28,12 +28,16 @@ const POSES = {
 
 // Light, and which pieces are on set (0 away, 1 in place). `solo` hands the choice of bottle to the size switch.
 const STAGING = {
-  halo: { backdrop: '#0C0806', env: 0.75, key: 0.7, rim: 7, rimColor: '#E8A862', keyColor: '#FFE2BD', glow: 0.75, signatureX: -0.68, travelX: 1.1, travel: 1, solo: 0, basalt: 0, travertine: 0, floor: 0.5 },
-  stone: { backdrop: '#0B0908', env: 0.55, key: 2.6, rim: 10, rimColor: '#E8A862', keyColor: '#FFC98A', glow: 1.5, signatureX: 0, travelX: 1.7, travel: 0, solo: 0, basalt: 1, travertine: 0, floor: 0 },
-  flora: { backdrop: '#EBCBC6', env: 0.95, key: 1.8, rim: 2.5, rimColor: '#FFE9E2', keyColor: '#FFF1EA', glow: 0.25, signatureX: 0, travelX: 1.7, travel: 0, solo: 0, basalt: 0, travertine: 0, floor: 0 },
-  ritual: { backdrop: '#1C1511', env: 0.85, key: 1.4, rim: 5, rimColor: '#D4A14A', keyColor: '#FFF1DC', glow: 0.6, signatureX: -0.75, travelX: 1.15, travel: 1, solo: 0, basalt: 0, travertine: 0, floor: 0.45 },
-  collection: { backdrop: '#EFE7DC', env: 0.95, key: 3.9, rim: 1.2, rimColor: '#FFE2B8', keyColor: '#FFF1DE', glow: 0.2, signatureX: -0.7, travelX: -0.7, travel: 1, solo: 1, basalt: 0, travertine: 1, floor: 0 },
+  halo: { backdrop: '#0C0806', env: 0.75, key: 0.7, rim: 7, rimColor: '#E8A862', keyColor: '#FFE2BD', glow: 1.15, signatureX: -0.68, travelX: 1.1, travel: 1, solo: 0, basalt: 0, travertine: 0, floor: 1, gloss: 0.62, bloom: 0.4 },
+  stone: { backdrop: '#0B0908', env: 0.55, key: 2.6, rim: 10, rimColor: '#E8A862', keyColor: '#FFC98A', glow: 1.5, signatureX: 0, travelX: 1.7, travel: 0, solo: 0, basalt: 1, travertine: 0, floor: 0, gloss: 0.4, bloom: 0.5 },
+  flora: { backdrop: '#EBCBC6', env: 0.95, key: 1.8, rim: 2.5, rimColor: '#FFE9E2', keyColor: '#FFF1EA', glow: 0.25, signatureX: 0, travelX: 1.7, travel: 0, solo: 0, basalt: 0, travertine: 0, floor: 0, gloss: 0.4, bloom: 0.12 },
+  ritual: { backdrop: '#1C1511', env: 0.85, key: 1.4, rim: 5, rimColor: '#D4A14A', keyColor: '#FFF1DC', glow: 0.6, signatureX: -0.75, travelX: 1.15, travel: 1, solo: 0, basalt: 0, travertine: 0, floor: 1, gloss: 0.5, bloom: 0.35 },
+  collection: { backdrop: '#EFE7DC', env: 0.95, key: 3.9, rim: 1.2, rimColor: '#FFE2B8', keyColor: '#FFF1DE', glow: 0.2, signatureX: -0.7, travelX: -0.7, travel: 1, solo: 1, basalt: 0, travertine: 1, floor: 0, gloss: 0.4, bloom: 0.06 },
 };
+
+// isHalo, isStone, ...: how much of each act's backdrop is showing. They always add up to 1.
+const weightKey = (id) => `is${id[0].toUpperCase()}${id.slice(1)}`;
+for (const { id } of ACTS) for (const other of ACTS) STAGING[id][weightKey(other.id)] = other.id === id ? 1 : 0;
 
 /** The master timeline. Its duration is 1, so its time is story progress. It writes into `state`. */
 export function createTimeline() {

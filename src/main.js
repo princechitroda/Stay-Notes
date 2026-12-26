@@ -20,9 +20,28 @@ import { createStage } from './gl/stage.js';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timeline = createTimeline();
 
+// The Halo Flora title as laid out on screen: the lines of text, not their wider column.
+const titleLines = [...document.querySelectorAll('#flora .pane > *')].map((el) => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range;
+});
+const titleBox = () => {
+  const lines = titleLines.flatMap((range) => [...range.getClientRects()]);
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (const l of lines) {
+    box.left = Math.min(box.left, l.left);
+    box.top = Math.min(box.top, l.top);
+    box.right = Math.max(box.right, l.right);
+    box.bottom = Math.max(box.bottom, l.bottom);
+  }
+  return box;
+};
+
 let stage = null;
+let progress = 0;
 try {
-  stage = createStage(document.getElementById('stage'), timeline.state, { reducedMotion });
+  stage = createStage(document.getElementById('stage'), timeline.state, { reducedMotion, titleBox });
 } catch (error) {
   // No WebGL: the backdrop colour still follows the story and the shop still sells.
   console.warn('3D stage unavailable', error);
@@ -35,13 +54,16 @@ const dress = () => stage?.setScent(act === 'flora' ? findScent('Halo Flora') : 
 
 const scroll = createScroll({
   reducedMotion,
-  onProgress: (p) => timeline.seek(p),
+  onProgress: (p) => {
+    progress = p;
+    timeline.seek(p);
+  },
   onAct: (id) => {
     act = id;
     dress();
   },
   onTick: (time, dt) => {
-    if (stage) stage.render(time, dt);
+    if (stage) stage.render(time, dt, progress);
     else document.body.style.backgroundColor = timeline.state.backdrop;
   },
 });

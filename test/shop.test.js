@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
 import { ACTS, storyProgress } from '../src/scroll/acts.js';
+import { keepClear } from '../src/gl/effects/clear.js';
 
 // Copied verbatim from the original single-file site: name, 20 ml price, 100 ml price.
 const original = [
@@ -46,4 +47,18 @@ test('story progress meets every act boundary and stays in range', () => {
   assert.equal(storyProgress(2000, tops, 2000), 1);
   assert.equal(storyProgress(-50, tops, 2000), 0);
   assert.equal(storyProgress(9999, tops, 2000), 1);
+});
+
+test('petals can never rest on the title, wherever they or it are', () => {
+  const box = { left: 700, top: 300, right: 1010, bottom: 420 };
+  const pad = 60;
+  for (let x = 600; x <= 1100; x += 7) {
+    for (let y = 200; y <= 520; y += 7) {
+      const [px, py] = keepClear(x, y, box, pad);
+      const inside = px > box.left - pad + 0.01 && px < box.right + pad - 0.01 && py > box.top - pad + 0.01 && py < box.bottom + pad - 0.01;
+      assert.ok(!inside, `${x},${y} -> ${px},${py}`);
+    }
+  }
+  assert.deepEqual(keepClear(855, 360, box, pad).map(Number.isFinite), [true, true]);
+  assert.deepEqual(keepClear(100, 100, box, pad), [100, 100]);
 });
