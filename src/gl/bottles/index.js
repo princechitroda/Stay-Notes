@@ -1,0 +1,106 @@
+import * as THREE from 'three';
+import { lathe } from '../lib/profile.js';
+import { loadPrintFonts, paperGrain } from '../lib/print.js';
+import { brushedGold, crystal, obsidian, paper, perfume, steel } from './materials.js';
+import { createLabels } from './labels.js';
+
+const mesh = (parent, geometry, material, { y = 0, shadow = true } = {}) => {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.y = y;
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+};
+
+/** 100 ml: heavy foot, round shoulders, flared glass lip, gold atomiser and a sphere cap that lifts off. */
+function createSignature({ label, grain, shared, metals, full }) {
+  const group = new THREE.Group();
+  const glass = crystal({ foot: 0.34, shoulder: 3, thickness: 0.35, full });
+  mesh(group, lathe([
+    [0, 0], [1, 0, 0.1], [1, 3.16, 0.36], [0.46, 3.38, 0.12], [0.44, 3.6, 0.08],
+    [0.71, 3.68, 0.05], [0.71, 3.83, 0.06], [0.37, 3.85, 0.02], [0.35, 3.62],
+  ], full ? 128 : 72), glass, { shadow: false });
+  mesh(group, lathe([[0, 0.34], [0.89, 0.34, 0.12], [0.89, 2.98, 0.025], [0, 2.98]]), perfume({ radius: 0.89, tube: 0.05, shared }));
+  mesh(group, new THREE.CylinderGeometry(0.032, 0.032, 0.76, 16), metals.steel, { y: 3.34 });
+  // Foil collar and actuator, hidden inside the cap until it lifts.
+  mesh(group, lathe([
+    [0, 3.62], [0.345, 3.62, 0.02], [0.345, 3.88, 0.03], [0.26, 3.9, 0.02], [0.25, 4.04, 0.03],
+    [0.19, 4.06, 0.02], [0.19, 4.36, 0.05], [0, 4.37],
+  ], 72), metals.gold);
+  const nozzle = mesh(group, new THREE.CylinderGeometry(0.035, 0.035, 0.03, 24), metals.black, { y: 4.22 });
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.z = 0.185;
+  mesh(group, new THREE.CylinderGeometry(1.006, 1.006, 2.3, 96, 1, true, -1.22, 2.44), paper({ map: label.map, finish: label.finishMap, grain }), { y: 1.62 });
+
+  // The cap is a sphere with a socket cut in its base, so the open underside reads correctly.
+  const cap = new THREE.Group();
+  const arc = Array.from({ length: 49 }, (_, i) => {
+    const a = -0.97 + (i / 48) * (Math.PI / 2 + 0.97);
+    return new THREE.Vector2(Math.max(0, Math.cos(a)) * 0.66, Math.sin(a) * 0.66);
+  });
+  const socket = [[0, 0.05], [0.3, 0.05], [0.3, -0.53]].map(([x, y]) => new THREE.Vector2(x, y));
+  mesh(cap, new THREE.LatheGeometry([...socket, ...arc], full ? 96 : 64), metals.black);
+  const seat = 4.4;
+  cap.position.y = seat;
+  group.add(cap);
+
+  return {
+    group,
+    /** 0 is capped; 1 is lifted clear and leaning, held in the air beside the atomiser. */
+    uncap(t) {
+      const lift = THREE.MathUtils.smootherstep(t, 0.05, 0.75);
+      const lean = THREE.MathUtils.smootherstep(t, 0.4, 1);
+      cap.position.set(lean * 0.42, seat + lift * 1.12, 0);
+      cap.rotation.set(0, THREE.MathUtils.smootherstep(t, 0, 0.4) * 0.9, -lean * 0.38);
+    },
+  };
+}
+
+/** 20 ml: the slim round travel bottle with its tall cap and full-wrap label. */
+function createTravel({ label, grain, shared, metals, full }) {
+  const group = new THREE.Group();
+  const glass = crystal({ foot: 0.28, shoulder: 2.5, thickness: 0.2, full });
+  mesh(group, lathe([
+    [0, 0], [0.5, 0, 0.07], [0.5, 2.68, 0.17], [0.31, 2.7, 0.03], [0.3, 2.78],
+  ], full ? 96 : 64), glass, { shadow: false });
+  mesh(group, lathe([[0, 0.27], [0.44, 0.27, 0.08], [0.44, 2.53, 0.015], [0, 2.53]]), perfume({ radius: 0.44, tube: 0.05, shared }));
+  mesh(group, new THREE.CylinderGeometry(0.2, 0.2, 0.2, 48), metals.steel, { y: 2.66 });
+  mesh(group, lathe([[0, 2.74], [0.385, 2.74, 0.015], [0.385, 3.94, 0.05], [0, 3.945]], 72), metals.black);
+  mesh(group, new THREE.CylinderGeometry(0.505, 0.505, 2.06, 96, 1, true, -Math.PI, Math.PI * 2), paper({ map: label.map, finish: label.finishMap, grain }), { y: 1.39 });
+  return { group };
+}
+
+export function createBottles({ full }) {
+  const labels = createLabels(full);
+  const grain = paperGrain();
+  const metals = { gold: brushedGold(), steel: steel(), black: obsidian() };
+  const shared = {
+    uBackdrop: { value: new THREE.Color() },
+    uGlow: { value: new THREE.Color() },
+    uAbsorb: { value: new THREE.Vector3() },
+  };
+  const signature = createSignature({ label: labels.ml100, grain, shared, metals, full });
+  const travel = createTravel({ label: labels.ml20, grain, shared, metals, full });
+
+  const print = () => Object.values(labels).forEach((l) => l.print());
+  print();
+  const tint = new THREE.Color();
+  return {
+    signature,
+    travel,
+    grain,
+    ready: loadPrintFonts().then(print),
+    setScent(scent) {
+      Object.values(labels).forEach((l) => l.setName(scent.name));
+      // Beer-Lambert: turn the colour seen through one bottle's width into an absorption rate.
+      tint.set(scent.liquid);
+      shared.uAbsorb.value.set(-Math.log(tint.r), -Math.log(tint.g), -Math.log(tint.b)).multiplyScalar(1.6);
+    },
+    /** What the liquid sees behind it. */
+    light(backdrop, glowColor, glow) {
+      shared.uBackdrop.value.set(backdrop);
+      shared.uGlow.value.set(glowColor).multiplyScalar(glow);
+    },
+  };
+}

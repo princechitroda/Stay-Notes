@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { extend, STUDIO } from '../lib/glsl.js';
+
+/** Optical crystal. `foot` is the height of the solid glass base. */
+export function crystal({ foot, shoulder, thickness, full }) {
+  const material = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    transmission: 0.96,
+    ior: 1.52,
+    thickness,
+    roughness: 0.04,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    side: full ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  return extend(material, {
+    key: 'crystal',
+    uniforms: { uFoot: { value: foot }, uShoulder: { value: shoulder } },
+    pars: `uniform float uFoot, uShoulder;\n${STUDIO}`,
+    after: {
+      transmission_fragment: /* glsl */ `
+        vec3 toEye = normalize(vViewPosition);
+        float facing = saturate(abs(dot(normal, toEye)));
+        // Glass is outlined by what it bends away: this keeps the edge readable on bright sets.
+        totalDiffuse *= mix(vec3(1.0), vec3(0.34, 0.29, 0.25), pow(1.0 - facing, 2.2) * 0.85);
+        // Solid glass in the foot and shoulders gathers the studio and throws it back as glints.
+        float solid = 1.0 - smoothstep(uFoot * 0.75, uFoot * 1.15, vObj.y);
+        solid = max(solid, 0.55 * smoothstep(uShoulder, uShoulder + 0.12, vObj.y));
+        vec3 bent = normalize(normal + 0.4 * vec3(0.0, sin(vObj.y * 34.0), 0.0));
+        vec3 inside = refract(-toEye, bent, 0.66);
+        inside = normalize((vec4(inside, 0.0) * viewMatrix).xyz);
+        totalSpecular += solid * studioLight(inside, 0.12) * vec3(0.30, 0.28, 0.25);
+      `,
+    },
+  });
+}
+
+/**
+ * Perfume seen through a round bottle. The view ray is bent into the liquid, coloured by the distance it
+ * travels, bent out again, and picks up whatever light lies behind.
+ */
+export function perfume({ radius, tube, shared }) {
+  const material = new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: 0.08, specularIntensity: 0.35 });
+  return extend(material, {
+    key: 'perfume',
+    uniforms: { ...shared, uRadius: { value: radius }, uTube: { value: tube } },
+    vertexPars: 'varying vec3 vEye; varying vec3 vNorm;',
+    vertex: 'vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vNorm = normal;',
+    pars: /* glsl */ `
+      uniform mat4 modelMatrix;
+      uniform vec3 uBackdrop, uGlow, uAbsorb;
+      uniform float uRadius, uTube;
+      varying vec3 vEye, vNorm;
+      ${STUDIO}
+    `,
+    after: {
+      emissivemap_fragment: /* glsl */ `
+        vec3 ray = normalize(vObj - vEye);
+        vec3 wall = normalize(vNorm);
+        float top = smoothstep(0.5, 0.9, wall.y);
+        vec3 inRay = refract(ray, wall, 0.735);
+        float flatLen = max(length(inRay.xz), 1e-3);
+        float run = max(0.0, -2.0 * uRadius * dot(inRay.xz / flatLen, normalize(vObj.xz + 1e-4))) / flatLen;
+        run = mix(run, uRadius, top);
+        vec3 leave = vObj + inRay * run;
+        vec3 farWall = normalize(vec3(leave.x, 0.0, leave.z) + 1e-4);
+        vec3 outRay = refract(inRay, -farWall, 1.2);
+        // Rays that cannot escape at the rim reflect inside and stay dim.
+        float escapes = step(0.01, dot(outRay, outRay));
+        outRay = mix(reflect(inRay, -farWall), outRay, escapes);
+
+        vec3 behind = normalize(mat3(modelMatrix) * outRay);
+        float straight = dot(outRay, normalize(vec3(-vEye.x, 0.0, -vEye.z)));
+        vec3 light = uBackdrop * (0.55 + 0.45 * escapes)
+          + uGlow * (smoothstep(0.35, 1.0, straight) + 0.12)
+          + studioLight(behind, 0.25) * 0.22;
+        vec3 dye = exp(-uAbsorb * run / (2.0 * uRadius));
+
+        // The dip tube, found where the bent ray passes closest to the bottle's axis.
+        vec2 dir = inRay.xz / flatLen;
+        float miss = abs(vObj.x * dir.y - vObj.z * dir.x) / uTube;
+        float aa = fwidth(miss);
+        float inTube = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, miss)) * (1.0 - top);
+        light *= 1.0 - inTube * mix(0.12, 0.5, smoothstep(0.3, 1.0, miss));
+
+        // A bright meniscus where the surface meets the glass.
+        totalEmissiveRadiance += light * dye * (1.0 + 0.35 * top);
+      `,
+    },
+  });
+}
+
+export const obsidian = () =>
+  new THREE.MeshPhysicalMaterial({ color: '#040303', roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03 });
+
+export const brushedGold = () =>
+  new THREE.MeshPhysicalMaterial({ color: '#D9A650', metalness: 1, roughness: 0.3, anisotropy: 0.75 });
+
+export const steel = () => new THREE.MeshStandardMaterial({ color: '#B9B4AC', metalness: 1, roughness: 0.25 });
+
+/** Printed cotton paper: the maps carry which parts are paper, ink or metallic foil. */
+export function paper({ map, finish, grain }) {
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughnessMap: finish,
+    metalnessMap: finish,
+    roughness: 1,
+    metalness: 1,
+    bumpMap: grain,
+    bumpScale: 0.35,
+  });
+}

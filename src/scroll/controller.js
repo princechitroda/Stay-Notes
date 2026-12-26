@@ -6,7 +6,7 @@ import { ACTS, BLEND, actAt, storyProgress } from './acts.js';
 gsap.registerPlugin(ScrollTrigger);
 
 /** Joins Lenis, ScrollTrigger and the GSAP ticker into one clock and reports story progress. */
-export function createScroll({ reducedMotion, onProgress, onTick }) {
+export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   const lenis = reducedMotion ? null : new Lenis({ lerp: 0.1 });
   const sections = ACTS.map((a) => document.getElementById(a.id));
   let tops = [];
@@ -22,6 +22,7 @@ export function createScroll({ reducedMotion, onProgress, onTick }) {
     if (next !== act) {
       act = next;
       document.documentElement.dataset.tone = act.tone;
+      onAct(act.id);
     }
     onProgress(progress);
   };

@@ -38,10 +38,15 @@ export function createStudioEnvironment(renderer) {
 }
 
 /** The moving lights that the scroll timeline drives, on top of the baked studio. */
-export function createLightRig() {
+export function createLightRig(full) {
   const group = new THREE.Group();
   const key = new THREE.DirectionalLight();
   key.position.set(-4, 7, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(full ? 2048 : 1024);
+  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 6, bottom: -5, near: 1, far: 20 });
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 9;
   const left = new THREE.DirectionalLight();
   left.position.set(-5, 3, -6);
   const right = new THREE.DirectionalLight();

@@ -3,7 +3,7 @@ import { scents, searchScents, findScent, SIZES, DEFAULT_SCENT } from '../data/c
 const $ = (id) => document.getElementById(id);
 
 /** Scent switcher, collection and bag drawer. */
-export function createShop({ bag, onScent, scroll }) {
+export function createShop({ bag, onScent, onSize, scroll }) {
   const events = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
   let current = findScent(DEFAULT_SCENT);
@@ -61,6 +61,7 @@ export function createShop({ bag, onScent, scroll }) {
   for (const b of document.querySelectorAll('[data-size-pick]')) {
     on(b, 'click', () => {
       size = b.dataset.sizePick;
+      onSize(size);
       for (const x of document.querySelectorAll('[data-size-pick]')) x.setAttribute('aria-pressed', x === b);
       drawCollection();
     });
