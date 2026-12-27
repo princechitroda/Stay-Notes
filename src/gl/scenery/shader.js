@@ -49,91 +49,7 @@ vec3 stone(vec2 p) {
   return col + mix(uAir, vec3(dot(uAir, vec3(0.3333))), 0.3) * 0.8 * shaft * (0.45 + 1.1 * air);
 }
 `,
-  flora: /* glsl */ `
-// ---- Act 3: backlit silk
-float gnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  #define G(o) dot(vec2(hash13(vec3(i + o, 3.1)), hash13(vec3(i + o, 9.7))) * 2.0 - 1.0, f - o)
-  return mix(mix(G(vec2(0, 0)), G(vec2(1, 0)), u.x), mix(G(vec2(0, 1)), G(vec2(1, 1)), u.x), u.y);
-}
-float drape(vec2 p) { return gnoise(p) + 0.42 * gnoise(p * 2.03 + 7.0) + 0.14 * gnoise(p * 4.1 + 19.0); }
-
-vec3 spectrum(float x) { return clamp(abs(mod(x * 5.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
-
-vec3 prism(vec2 p) {
-  vec3 sum = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    float k = float(i);
-    vec2 c = vec2(uAspect * (0.12 + 0.42 * k), 0.92 - 0.38 * mod(k, 2.0)) + 0.05 * vec2(sin(uTime * 0.11 + k * 2.0), cos(uTime * 0.09 + k)) + uPointer * 0.02 * (k + 1.0);
-    vec2 rel = p - c;
-    float x = (length(rel) - 0.26 - 0.1 * k) / 0.1;
-    float window = smoothstep(0.0, 0.5, x) * smoothstep(1.0, 0.5, x);
-    float sweep = pow(0.5 + 0.5 * cos(atan(rel.y, rel.x) + 1.1 + k * 1.9), 5.0);
-    sum += spectrum(x) * window * sweep;
-    // Out-of-focus glints with a coloured rim.
-    vec2 b = vec2(uAspect * fract(0.19 + 0.37 * k), 0.2 + 0.27 * k) + 0.03 * vec2(cos(uTime * 0.13 + k), sin(uTime * 0.1 + k * 3.0));
-    float r = length(p - b) / (0.055 + 0.02 * k);
-    sum += (0.35 + 0.65 * spectrum(r * 0.9)) * (1.0 - smoothstep(0.8, 1.05, r)) * (0.25 + 0.75 * r * r) * 0.55;
-  }
-  return sum;
-}
-
-vec3 flora(vec2 p) {
-  float t = uTime * 0.045;
-  vec2 q = turn(0.62) * (p - vec2(0.5 * uAspect, 0.5)) * vec2(0.8, 1.5) + uPointer * 0.03;
-  vec2 warp = vec2(drape(q * 0.9 + vec2(t, -t * 0.6)), drape(q * 0.9 + vec2(5.2 - t * 0.7, 1.3 + t)));
-  float fold = drape(q * vec2(0.55, 1.25) + warp * 1.05 + vec2(0.0, t * 0.8));
-  float cloth = sin(fold * 7.5 + warp.x * 2.4);
-  vec2 slope = vec2(dFdx(cloth), dFdy(cloth)) * uRows;
-  vec3 n = normalize(vec3(-slope * 0.075, 1.0));
-  float lit = dot(n, normalize(vec3(-0.45, 0.62, 0.64)));
-  float satin = pow(saturate(dot(n, normalize(vec3(-0.28, 0.42, 1.0)))), 14.0);
-  float glint = pow(saturate(dot(n, normalize(vec3(0.5, 0.18, 1.0)))), 48.0);
-  vec3 col = mix(vec3(0.45, 0.225, 0.235), vec3(0.80, 0.50, 0.49), smoothstep(-0.25, 0.75, lit));
-  // Thin crests let the backlight through.
-  col = mix(col, vec3(0.93, 0.74, 0.69), 0.55 * smoothstep(0.1, 1.0, cloth) + 0.05);
-  col += vec3(0.30, 0.22, 0.20) * satin * 0.62 + vec3(0.25, 0.2, 0.19) * glint * 0.5;
-  // Open light towards the upper right, where the title sits.
-  col = mix(col, vec3(0.90, 0.72, 0.68), 0.34 * smoothstep(0.15, 1.1, p.x / uAspect));
-  return col + prism(p) * vec3(0.15, 0.13, 0.15);
-}
-`,
-  collection: /* glsl */ `
-// ---- Act 4: afternoon light through leaves
-float frond(vec2 p, float soft) {
-  p.y += p.x * p.x * 0.3;
-  float y = abs(p.y);
-  float pitch = 0.088;
-  float along = (p.x - y * 0.85) / pitch + (p.y < 0.0 ? 0.5 : 0.0);
-  float s = (floor(along) + 0.5) * pitch;
-  float reach = 0.4 * pow(saturate(s), 0.45) * sqrt(saturate(1.04 - s));
-  float taper = saturate(1.0 - y / max(reach, 1e-3));
-  float leaf = 1.0 - smoothstep(-soft, soft, abs(fract(along) - 0.5) * pitch - 0.036 * pow(taper, 0.6));
-  leaf *= smoothstep(0.0, 0.12, taper) * step(0.0, s) * step(s, 1.04);
-  float stem = (1.0 - smoothstep(0.003, 0.004 + soft, y)) * step(0.0, p.x) * step(p.x, 1.0);
-  return max(leaf, stem);
-}
-
-vec3 sun(vec2 p) {
-  float sway = sin(uTime * 0.35) * 0.018 + sin(uTime * 0.83 + 1.0) * 0.007;
-  float shade = 1.0;
-  vec2 corner = vec2(0.0, 1.0);
-  shade *= 1.0 - 0.85 * frond(turn(-0.62 + sway) * (p - corner - vec2(-0.12, 0.10)) / 0.95, 0.011);
-  shade *= 1.0 - 0.7 * frond(turn(-1.02 + sway * 1.4) * (p - corner - vec2(0.22, 0.12)) / 0.8, 0.017);
-  shade *= 1.0 - 0.6 * frond(turn(-0.42 - sway) * (p - corner - vec2(uAspect * 0.42, 0.16)) / 1.15, 0.026);
-  shade *= 1.0 - 0.45 * frond(turn(-2.6 + sway) * (p - vec2(uAspect + 0.1, 0.72)) / 0.95, 0.034);
-  // Shafts of window light at the same slant.
-  float slant = dot(p, normalize(vec2(0.55, 0.84)));
-  float shaft = 0.5 + 0.5 * sin(slant * 5.0 + 0.6 + sway * 6.0);
-  float amount = mix(1.0, smoothstep(0.55, 0.74, p.y), uPortrait);
-  vec3 col = mix(uBase, uBase * vec3(0.80, 0.755, 0.69), (1.0 - shade) * 0.78 * amount);
-  return col * mix(1.0, 0.965 + 0.05 * shaft, amount);
-}
-`,
 };
-
-const CALL = { stone: 'stone', flora: 'flora', collection: 'sun' };
 
 const finish = (code, call) => /* glsl */ `${COMMON}${code}
 void main() {
@@ -145,6 +61,6 @@ void main() {
 }
 `;
 /** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
-export const sceneryFragment = (act) => finish(ACT[act], CALL[act]);
+export const sceneryFragment = (act) => finish(ACT[act], act);
 /** The first act's backdrop for one kind of perfume name. */
 export const worldFragment = (scene) => finish(worldSource(scene), 'world');

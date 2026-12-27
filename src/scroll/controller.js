@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { ACTS, BLEND, actAt, copyPresence, storyProgress } from './acts.js';
+import { ACTS, actAt, copyPresence, storyProgress } from './acts.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -22,7 +22,7 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   };
   const update = () => {
     progress = storyProgress(window.scrollY, tops, ScrollTrigger.maxScroll(window));
-    const next = actAt(progress + BLEND / 2); // text tone flips halfway through a blend
+    const next = actAt(progress + 0.012); // the header changes colour as the shop slides under it
     if (next !== act) {
       act = next;
       document.documentElement.dataset.tone = act.tone;
@@ -55,7 +55,8 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   sections.forEach((section, i) => {
     section.addEventListener('focusin', () => {
       requestAnimationFrame(() => {
-        if (copies[i] === 1) return;
+        // Focus may already have moved on, as when a closing dialog hands it back.
+        if (copies[i] === 1 || !section.contains(document.activeElement)) return;
         if (lenis) lenis.scrollTo(tops[i], { immediate: true, force: true });
         else window.scrollTo(0, tops[i]);
       });
@@ -79,7 +80,11 @@ export function createScroll({ reducedMotion, onProgress, onAct, onTick }) {
   resize.observe(document.body);
 
   return {
-    scrollTo: (el) => (lenis ? lenis.scrollTo(el) : el.scrollIntoView()),
+    /** Bring `el` to the top of the screen, or `below` pixels under it. */
+    scrollTo(el, { below = 0, immediate = false } = {}) {
+      if (lenis) lenis.scrollTo(el, { offset: -below, immediate, force: true });
+      else window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - below);
+    },
     pause: () => lenis?.stop(),
     resume: () => lenis?.start(),
     dispose() {

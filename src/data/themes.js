@@ -4,7 +4,7 @@
 //   scene   which backdrop to paint (gl/scenery/worlds.js), and a variant of it
 //   colours base (behind everything; keep it dark, the headline is pale), core and edge of the low sun, the
 //           light it spills, and the scene's own detail
-//   rim     light on the edges of the glass;  wash  the pale backdrop of the shop
+//   rim     light on the edges of the glass;  wash  the pale colour of its box in the shop
 //   pieces  what floats round the bottles (gl/effects/drift.js), and its colours
 const world = (mood, [scene, variant = 0], [base, core, edge, spill, detail], rim, wash, pieces, ...tints) => ({
   mood, scene, variant, base, core, edge, spill, detail, rim, wash, pieces, tints,
