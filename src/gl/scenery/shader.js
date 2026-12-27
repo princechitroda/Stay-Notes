@@ -1,18 +1,10 @@
 import { NOISE } from '../lib/glsl.js';
-import { worldSource } from './worlds.js';
 
-// One backdrop per act; the first act has one per kind of perfume name, in worlds.js. Colours are chosen as they should appear on screen; unmap() then cancels the
-// renderer's Neutral tone mapping, so the page and the canvas agree on every flat colour.
+// Both scenes stand in front of photographed sets. unmap() cancels the renderer's Neutral tone mapping, so pictures keep their own.
 const COMMON = /* glsl */ `
 varying vec2 vUv;
-uniform float uTime, uAspect, uRows, uPortrait;
-uniform vec3 uBase;
-uniform float uWeight;   // how much of this act is showing
-uniform vec3 uOrb;      // centre and radius, in units of screen height
-uniform vec2 uSubject;  // middle of the bottle, same units
-uniform vec2 uPointer;
-uniform vec3 uAir;       // light caught by the air, from the perfume's theme
-uniform float uDawn;     // 0 before sunrise, 1 once the opening has played
+uniform float uTime, uAspect;
+uniform float uWeight;   // how much of this picture is showing
 ${NOISE}
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -32,35 +24,39 @@ vec3 unmap(vec3 c) {
 }
 `;
 
-const ACT = {
-  stone: /* glsl */ `
-// ---- Act 2: backlight through smoke-dark air, and a shaft of light from the top left
-vec3 stone(vec2 p) {
-  float air = fbm(vec3(p * vec2(2.6, 1.8) + vec2(uTime * 0.02, -uTime * 0.035), uTime * 0.03));
-  vec2 to = p - uSubject;
-  vec3 col = uBase + uAir * 1.15 * exp(-dot(to, to) * 7.0) * (0.55 + 0.8 * air);
-  vec2 lamp = vec2(uSubject.x - 0.95, 1.22);
-  vec2 aim = normalize(uSubject - vec2(0.0, 0.12) - lamp);
-  vec2 rel = p - lamp;
-  float along = dot(rel, aim);
-  float across = abs(dot(rel, vec2(-aim.y, aim.x)));
-  float cone = 0.035 + along * 0.17;
-  float shaft = exp(-pow(across / cone, 2.0) * 1.7) * smoothstep(0.0, 0.25, along) * exp(-along * 0.75);
-  return col + mix(uAir, vec3(dot(uAir, vec3(0.3333))), 0.3) * 0.8 * shaft * (0.45 + 1.1 * air);
+/** A photographed set. Its floor and distance shift with the camera as real ones would. */
+const PLATE = /* glsl */ `
+uniform sampler2D uPlate;
+uniform vec4 uWindow;   // the picture's left and lower edge, width and height, in scene units
+uniform vec2 uFoot;     // where the bottles stand on screen
+uniform float uUnit;    // screen heights to one scene unit
+uniform vec2 uMoved;    // how far the camera is from where the picture was taken
+uniform float uEye, uShade, uPortrait, uDawn;
+uniform vec3 uTint;     // a perfume's colour, for the set that all of them share
+vec3 plate(vec2 p) {
+  vec2 at = (p - uFoot) / uUnit;
+  // A floor point's shift grows evenly from none at the bottles to all of it at the horizon; what stands behind is nearer.
+  at += uMoved * clamp(at.y / uEye, -2.0, 0.35);
+  vec3 col = texture2D(uPlate, (at - uWindow.xy) / uWindow.zw).rgb;
+  col *= uTint;
+  // Light through moving leaves.
+  col *= 1.0 + 0.16 * (vnoise(vec3(at * 0.42 + vec2(uTime * 0.05, 0.0), uTime * 0.13)) - 0.5);
+  // The set falls into shade where the copy lies: beside and below the bottles, or only below them on tall screens.
+  float below = 1.0 - smoothstep(mix(-1.5, -2.0, uPortrait), mix(-0.4, -0.1, uPortrait), at.y);
+  float copy = max(below, smoothstep(1.7, 4.4, abs(at.x)) * (1.0 - uPortrait));
+  // Deepened as a longer exposure would be, not greyed: the colours stay full.
+  col = pow(col, vec3(1.0 + 0.7 * uShade * copy)) * (1.0 - 0.6 * uShade * copy);
+  return col * mix(0.25, 1.0, uDawn);
 }
-`,
-};
+`;
 
-const finish = (code, call) => /* glsl */ `${COMMON}${code}
+/** Draws one photographed set. */
+export const plateFragment = /* glsl */ `${COMMON}${PLATE}
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
-  vec3 col = ${call}(p);
+  vec3 col = plate(p);
   // Dither in proportion to brightness: enough to break up bands, too little to speckle the darks.
   col *= 1.0 + (hash13(vec3(gl_FragCoord.xy, 1.0)) - 0.5) * 0.025;
   gl_FragColor = vec4(unmap(col), 1.0) * uWeight;
 }
 `;
-/** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
-export const sceneryFragment = (act) => finish(ACT[act], act);
-/** The first act's backdrop for one kind of perfume name. */
-export const worldFragment = (scene) => finish(worldSource(scene), 'world');

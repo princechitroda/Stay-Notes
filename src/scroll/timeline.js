@@ -16,8 +16,8 @@ const POSES = {
 
 // Light, and which pieces are on set (0 away, 1 in place).
 const STAGING = {
-  halo: { backdrop: '#0C0806', env: 0.8, key: 1.35, rim: 7, rimColor: '#E8A862', keyColor: '#FFE2BD', glow: 1.15, signatureX: -0.68, travelX: 1.1, travel: 1, basalt: 0, floor: 1, gloss: 0.62, bloom: 0.4 },
-  stone: { backdrop: '#0B0908', env: 0.55, key: 2.6, rim: 10, rimColor: '#E8A862', keyColor: '#FFC98A', glow: 1.5, signatureX: 0, travelX: 1.7, travel: 0, basalt: 1, floor: 0, gloss: 0.4, bloom: 0.5 },
+  halo: { backdrop: '#0C0806', env: 0.85, key: 1.9, rim: 4.5, rimColor: '#E8A862', keyColor: '#FFF0DE', glow: 0.35, signatureX: -0.68, travelX: 1.1, travel: 1, bloom: 0.25 },
+  stone: { backdrop: '#0B0908', env: 0.55, key: 2.6, rim: 10, rimColor: '#E8A862', keyColor: '#FFC98A', glow: 1.5, signatureX: 0, travelX: 1.7, travel: 0, bloom: 0.5 },
 };
 
 // isHalo, isStone: how much of each scene's backdrop is showing. They always add up to 1.

@@ -20,19 +20,6 @@ float fbm(vec3 p) {
 }
 `;
 
-// Bends the normal by the slope of `relief(p)`, which the material defines in object space. The sampling
-// distance follows the pixel size, so detail softens with distance instead of sparkling.
-export const RELIEF = /* glsl */ `
-uniform mat3 normalMatrix;
-vec3 reliefNormal(vec3 n, vec3 p, float strength) {
-  float e = max(0.004, length(fwidth(p)) * 0.7);
-  float h = relief(p);
-  vec3 slope = vec3(relief(p + vec3(e, 0, 0)), relief(p + vec3(0, e, 0)), relief(p + vec3(0, 0, e))) - h;
-  vec3 g = normalMatrix * (slope / e) * strength;
-  return normalize(n - (g - dot(g, n) * n));
-}
-`;
-
 // Reads the baked studio in a world direction.
 export const STUDIO = /* glsl */ `
 vec3 studioLight(vec3 dir, float rough) {

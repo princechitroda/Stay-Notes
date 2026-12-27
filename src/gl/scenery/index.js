@@ -1,126 +1,102 @@
 import * as THREE from 'three';
 import { createPass, createTarget } from '../lib/fullscreen.js';
-import { sceneryFragment, worldFragment } from './shader.js';
+import { createPlates } from './plates.js';
+import { plateFragment } from './shader.js';
+import { plateFor, STAGE } from '../../data/plates.js';
 
-const ORB = { position: new THREE.Vector3(0.12, 2.55, -4), radius: 2.95 };
-const SUBJECT = new THREE.Vector3(0, 2.4, 0.5);
+const FOOT = new THREE.Vector3(0, 0, 0.55); // where the bottles stand
+const smooth = (x) => x * x * (3 - 2 * x);
 
 /**
- * The backdrop, painted once a frame at reduced size. The scene, the glass and the floor all read this one
- * picture, so its cost is paid once however many surfaces show it.
+ * The backdrop: a photographed set for each perfume, then one they share for the second scene. It is drawn once a frame
+ * into one picture, which the scene and the glass both read.
  */
 export function createScenery({ full }) {
   const target = createTarget();
+  const plates = createPlates();
   const uniforms = {
-    uTime: { value: 0 }, uAspect: { value: 1 }, uRows: { value: 1 }, uPortrait: { value: 0 },
-    uBase: { value: new THREE.Color() },
-    uOrb: { value: new THREE.Vector3() }, uSubject: { value: new THREE.Vector2() }, uPointer: { value: new THREE.Vector2() },
-    uAir: { value: new THREE.Color() }, uDawn: { value: 1 }, uHorizon: { value: 0 },
+    uTime: { value: 0 }, uAspect: { value: 1 }, uWeight: { value: 0 }, uPlate: { value: null }, uWindow: { value: new THREE.Vector4() },
+    uFoot: { value: new THREE.Vector2() }, uUnit: { value: 1 }, uMoved: { value: new THREE.Vector2() }, uEye: { value: 1 }, uShade: { value: 0 },
+    uPortrait: { value: 0 }, uDawn: { value: 1 }, uTint: { value: new THREE.Color() },
   };
-  const ACTS = { stone: 'isStone' };
-  const passes = Object.entries(ACTS).map(([act, weight]) => ({
-    act,
-    weight,
-    ...createPass({
-      fragmentShader: sceneryFragment(act),
-      uniforms: { ...uniforms, uWeight: { value: 0 } },
-      defines: { FBM_OCTAVES: full ? 4 : 3 },
-      additive: true,
-    }),
-  }));
+  const pass = createPass({ fragmentShader: plateFragment, uniforms, defines: { FBM_OCTAVES: full ? 4 : 3 }, additive: true });
 
-  // The first scene: one painting per theme, made when a perfume first needs it. Themes that share a scene share
-  // its shader, so switching between them costs nothing.
-  const worlds = new Map();
-  let current = null;
-  function paint(theme) {
-    if (worlds.has(theme)) return worlds.get(theme);
-    const own = Object.fromEntries(['core', 'edge', 'spill', 'detail'].map((k) => [`u${k[0].toUpperCase()}${k.slice(1)}`, { value: new THREE.Color(theme[k]) }]));
-    const pass = createPass({
-      fragmentShader: worldFragment(theme.scene),
-      uniforms: { ...uniforms, ...own, uBase: { value: new THREE.Color(theme.base) }, uVariant: { value: theme.variant }, uWeight: { value: 0 } },
-      defines: { FBM_OCTAVES: full ? 4 : 3 },
-      additive: true,
-    });
-    const world = { ...pass, amount: 0, ready: false, started: null };
-    world.start = (renderer) => (world.started ??= pass.compile(renderer, target).then(() => (world.ready = true)));
-    worlds.set(theme, world);
-    return world;
-  }
-  /** Fade towards the chosen world once it is ready. At most two are ever on screen. */
+  let chosen = null; // the perfume's name and theme
+  let shape = 'wide';
+  const want = ({ name, theme }) => Object.assign(plates.get(name, shape), { shade: theme.shade });
+  const stage = () => Object.assign(plates.get(STAGE, shape), { shade: 0.5 });
+
+  /** Fade towards the chosen set once it has arrived. At most two are ever on screen. */
   function blend(renderer, dt) {
-    const next = paint(current);
-    if (!next.ready) next.start(renderer);
-    let on = [...worlds.values()].filter((w) => w.amount > 0);
-    if (!on.length) next.amount = 1;
-    else if (next.ready && next.amount < 1) {
-      const others = on.filter((w) => w !== next).sort((a, b) => b.amount - a.amount);
-      others.slice(1).forEach((w) => (w.amount = 0));
-      next.amount = Math.min(1, next.amount + dt * 1.7);
+    const next = want(chosen);
+    if (!next.ready) plates.prepare(renderer, next);
+    const others = plates.all().filter((p) => p !== next && p.amount > 0).sort((a, b) => b.amount - a.amount);
+    if (next.ready) {
+      others.slice(1).forEach((p) => (p.amount = 0));
+      next.amount = dt ? Math.min(1, next.amount + dt * 1.7) : 1; // no time passes before the first frame
       if (others[0]) others[0].amount = 1 - next.amount;
     }
-    on = [...worlds.values()].filter((w) => w.amount > 0);
-    return on.map((w) => ({ pass: w, weight: w === next ? smooth(w.amount) : on.length > 1 ? 1 - smooth(next.amount) : 1 }));
+    if (!next.ready || !others[0]) return [others[0], next].filter((p) => p?.amount > 0).map((plate) => ({ plate, weight: smooth(plate.amount) }));
+    return [{ plate: next, weight: smooth(next.amount) }, { plate: others[0], weight: 1 - smooth(next.amount) }];
   }
-  const smooth = (x) => x * x * (3 - 2 * x);
 
   const v = new THREE.Vector3();
-  const rising = new THREE.Vector3();
-  const toScreen = (point, camera) => {
+  const toScreen = (point, camera, out) => {
     v.copy(point).project(camera);
-    return [(v.x * 0.5 + 0.5) * uniforms.uAspect.value, v.y * 0.5 + 0.5];
+    return out.set((v.x * 0.5 + 0.5) * uniforms.uAspect.value, v.y * 0.5 + 0.5);
   };
+
+  const white = new THREE.Color('#ffffff');
+  const tint = new THREE.Color();
+  let standing = 0; // the camera's height
+  function draw(renderer, plate, weight, colour) {
+    uniforms.uPlate.value = plate.texture;
+    uniforms.uWindow.value.set(plate.left, plate.low, plate.width, plate.height);
+    uniforms.uEye.value = plate.eye;
+    uniforms.uMoved.value.y = plate.eye - standing;
+    uniforms.uShade.value = plate.shade;
+    uniforms.uTint.value.copy(colour);
+    uniforms.uWeight.value = weight;
+    pass.render(renderer, target);
+  }
 
   return {
     texture: target.texture,
-    /** Screen height, 0 to 1, of the line about which the floor mirrors the backdrop. */
-    horizon: 0,
-    compile: (renderer, act) => passes.find((p) => p.act === act).compile(renderer, target),
-    setTheme: (theme) => (current = theme),
-    /** Build a theme's shader ahead of time. */
-    prepare: (renderer, theme) => paint(theme).start(renderer),
+    setScent: (name, theme) => (chosen = { name, theme }),
+    /** Fetch a perfume's set ahead of time. */
+    prepare: (renderer, name, theme) => Promise.all([pass.compile(renderer, target), plates.prepare(renderer, want({ name, theme }))]),
+    /** Fetch the second scene's. */
+    finish: (renderer) => plates.prepare(renderer, stage()),
     resize(width, height, detail) {
-      // Never below 480 rows: the silk's folds turn to stairs, and at that size the saving is nothing.
-      const scale = Math.min(1.5, Math.max(detail ? 0.5 : 0.35, 480 / height));
+      shape = plateFor(width, height);
+      const scale = detail ? 0.8 : 0.6;
       target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
       uniforms.uAspect.value = width / height;
-      uniforms.uRows.value = target.height;
-      uniforms.uPortrait.value = width < height ? 1 : 0;
     },
-    render(renderer, camera, { state, backdrop, time, dt, pointer, air, dawn }) {
-      uniforms.uAir.value.copy(air);
-      uniforms.uDawn.value = dawn;
+    /** `air` is the light of the chosen perfume, which the shared set takes on. */
+    render(renderer, camera, { state, time, dt, air, dawn }) {
       uniforms.uTime.value = time;
-      uniforms.uBase.value.copy(backdrop);
-      uniforms.uPointer.value.set(pointer.x, -pointer.y);
-      const [x, y] = toScreen(rising.copy(ORB.position).setY(ORB.position.y - (1 - dawn) * 2.2), camera);
-      const [, top] = toScreen(rising.setY(rising.y + ORB.radius), camera);
-      uniforms.uOrb.value.set(x, y, top - y);
-      uniforms.uSubject.value.set(...toScreen(SUBJECT, camera));
-      this.horizon = uniforms.uHorizon.value = toScreen(rising.copy(ORB.position).setY(0), camera)[1];
-      // The acts on show add up to one picture.
+      const top = toScreen(v.copy(FOOT).setY(1), camera, uniforms.uFoot.value).y;
+      uniforms.uUnit.value = top - toScreen(FOOT, camera, uniforms.uFoot.value).y;
+      uniforms.uPortrait.value = shape === 'tall' ? 1 : 0;
+      uniforms.uDawn.value = dawn;
+      uniforms.uMoved.value.x = -camera.position.x;
+      standing = camera.position.y;
+      // The scenes on show add up to one picture.
       renderer.setRenderTarget(target);
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
       renderer.autoClear = false;
-      if (state.isHalo > 0.001) {
-        for (const { pass, weight } of blend(renderer, dt)) {
-          pass.uniforms.uWeight.value = state.isHalo * weight;
-          pass.render(renderer, target);
-        }
-      } else if (worlds.get(current)?.ready) {
-        // Out of sight, the change needs no fade.
-        for (const w of worlds.values()) w.amount = w === worlds.get(current) ? 1 : 0;
-      }
-      for (const pass of passes) {
-        pass.uniforms.uWeight.value = state[pass.weight];
-        if (state[pass.weight] > 0.001) pass.render(renderer, target);
+      if (state.isHalo > 0.001) for (const { plate, weight } of blend(renderer, dt)) draw(renderer, plate, state.isHalo * weight, white);
+      if (state.isStone > 0.001) {
+        const set = stage();
+        if (set.ready) draw(renderer, set, state.isStone, tint.copy(air).multiplyScalar(1 / Math.max(air.r, air.g, air.b, 0.01)).lerp(white, 0.45));
+        else plates.prepare(renderer, set);
       }
       renderer.autoClear = true;
     },
     dispose() {
-      for (const p of [...passes, ...worlds.values()]) p.dispose();
-      target.dispose();
+      for (const part of [pass, plates, target]) part.dispose();
     },
   };
 }

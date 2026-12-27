@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
 import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
@@ -8,8 +9,7 @@ import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
 import { THEMES } from '../src/data/themes.js';
 import { KINDS } from '../src/data/kinds.js';
 import { pictureName } from '../src/data/pictures.js';
-import { SCENES } from '../src/gl/scenery/worlds.js';
-import { keepClear } from '../src/gl/effects/clear.js';
+import { PLATES, plateFor, STAGE, STAGES } from '../src/data/plates.js';
 import { createQuality, firstStep, ladder } from '../src/gl/quality.js';
 
 // Copied verbatim from the original single-file site: name, 20 ml price, 100 ml price.
@@ -56,20 +56,6 @@ test('story progress meets every act boundary and stays in range', () => {
   assert.equal(storyProgress(9999, tops, 2000), 1);
 });
 
-test('petals can never rest on the title, wherever they or it are', () => {
-  const box = { left: 700, top: 300, right: 1010, bottom: 420 };
-  const pad = 60;
-  for (let x = 600; x <= 1100; x += 7) {
-    for (let y = 200; y <= 520; y += 7) {
-      const [px, py] = keepClear(x, y, box, pad);
-      const inside = px > box.left - pad + 0.01 && px < box.right + pad - 0.01 && py > box.top - pad + 0.01 && py < box.bottom + pad - 0.01;
-      assert.ok(!inside, `${x},${y} -> ${px},${py}`);
-    }
-  }
-  assert.deepEqual(keepClear(855, 360, box, pad).map(Number.isFinite), [true, true]);
-  assert.deepEqual(keepClear(100, 100, box, pad), [100, 100]);
-});
-
 test('copy arrives with its act and is gone before the scene travels', () => {
   for (const act of ACTS) {
     const release = act.to - 0.3 * (act.to - act.from);
@@ -80,17 +66,37 @@ test('copy arrives with its act and is gone before the scene travels', () => {
   assert.equal(copyPresence(1, ACTS.at(-1), 0.99), 1);
 });
 
-test('every perfume has a world of its own', () => {
+test('every perfume has words and colours of its own', () => {
   assert.deepEqual(Object.keys(THEMES).sort(), scents.map((s) => s.name).sort());
-  const looks = new Set();
   for (const [name, t] of Object.entries(THEMES)) {
-    assert.ok(SCENES.includes(t.scene), `${name}: ${t.scene}`);
     assert.ok(t.mood.length > 3 && t.mood.length <= 26, `${name}: "${t.mood}" fits under the name`);
-    for (const key of ['base', 'core', 'edge', 'spill', 'detail', 'rim', 'wash']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
-    assert.equal(!t.pieces, t.tints.length === 0, `${name} pieces and tints go together`);
-    looks.add([t.scene, t.variant, t.base, t.pieces].join());
+    for (const key of ['base', 'edge', 'spill', 'rim', 'wash']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
+    assert.ok(t.shade >= 0 && t.shade <= 1, name);
   }
-  assert.equal(looks.size, scents.length);
+  assert.equal(new Set(Object.values(THEMES).map((t) => t.mood)).size, scents.length);
+});
+
+/** Width and height from the header of a lossy webp file. */
+function webpSize(url) {
+  const data = readFileSync(url);
+  assert.equal(data.toString('latin1', 12, 16), 'VP8 ', `${url} is a plain lossy webp`);
+  return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
+}
+
+test('every perfume has its own set, in both shapes, as light as it should be', () => {
+  const seen = new Set();
+  for (const name of [...scents.map((s) => s.name), STAGE]) {
+    for (const [shape, { pixels, width, height }] of Object.entries(name === STAGE ? STAGES : PLATES)) {
+      const url = new URL(`../src/assets/scenes/${pictureName(name)}-${shape}.webp`, import.meta.url);
+      assert.deepEqual(webpSize(url), pixels, `${name} ${shape}`);
+      assert.ok(Math.abs(pixels[0] / pixels[1] - width / height) < 0.01, `${shape} is not stretched`);
+      assert.ok(statSync(url).size < 260e3, `${name} ${shape} is ${statSync(url).size} bytes`);
+      seen.add(createHash('sha1').update(readFileSync(url)).digest('hex'));
+    }
+  }
+  assert.equal(seen.size, scents.length * 2 + 2);
+  assert.equal(plateFor(390, 844), 'tall');
+  assert.equal(plateFor(1280, 720), 'wide');
 });
 
 test('every perfume has its pictures and exactly one quick filter', () => {
