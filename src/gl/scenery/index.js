@@ -23,12 +23,12 @@ export function createScenery({ full }) {
 
   let chosen = null; // the perfume's name and theme
   let shape = 'wide';
-  const want = ({ name, theme }) => Object.assign(plates.get(name, shape), { shade: theme.shade });
+  const want = ({ name, theme }, hold) => Object.assign(plates.get(name, shape, hold), { shade: theme.shade });
   const stage = () => Object.assign(plates.get(STAGE, shape), { shade: 0.5 });
 
   /** Fade towards the chosen set once it has arrived. At most two are ever on screen. */
   function blend(renderer, dt) {
-    const next = want(chosen);
+    const next = want(chosen, true);
     if (!next.ready) plates.prepare(renderer, next);
     const others = plates.all().filter((p) => p !== next && p.amount > 0).sort((a, b) => b.amount - a.amount);
     if (next.ready) {

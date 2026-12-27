@@ -294,11 +294,15 @@ def backdrop(low, high, y=60, z=(-2, 30), power=1.0, clouds=None):
         c = m.mix(c, m.ramp(m.noise(2.3, 8, .6, m.pos((.03, 1, .09))), [(.35, shade), (.68, lit)]), m.ramp(n, [(cover, 0.0), (cover + .2, .85)]))
     m.set(color='#000000', spec=0, glow=c, glow_power=power); return wall(m, y, 120, (-20, 90))
 def glow(color, power): return Mat('glow', color='#000000', spec=0, glow=color, glow_power=power)
-def bokeh(colors, count, y=(22, 40), x=(-22, 22), z=(-1, 15), size=(.12, .3), power=30, seed=1):
+def behind_headline(x, y, z):
+    """Whether a far light shows behind the words either side of the bottles, on the wide first screen."""
+    p = PLATES['wide']; k = (p['far'] - .55) / (y + p['far']); return REACH['side'] and 2.0 < abs(x * k) < 7.0 and 1.7 < p['up'] + (z - p['up']) * k < 3.5
+def bokeh(colors, count, y=(22, 40), x=(-22, 22), z=(-1, 15), size=(.12, .3), power=30, seed=1, quiet=False):
     r = random.Random(seed); kinds = []
-    for c in colors: bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(0, 0, -80)); o = bpy.context.object; o.data.materials.append(glow(c, power).m); kinds.append(o)
+    for c in colors + (colors if quiet else ()): bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(0, 0, -80)); o = bpy.context.object; o.data.materials.append(glow(c, power * (.16 if len(kinds) >= len(colors) else 1)).m); kinds.append(o)
     for i in range(count):
-        d = r.uniform(*y); o = copy(r.choice(kinds), (r.uniform(*x) * d / 30, d, r.uniform(*z)), scale=r.uniform(*size) * (1.6 if r.random() < .15 else 1)); o.visible_diffuse = False
+        d = r.uniform(*y); n = r.randrange(len(colors)); spot = (r.uniform(*x) * d / 30, d, r.uniform(*z)); n += len(colors) if quiet and behind_headline(*spot) else 0
+        o = copy(kinds[n], spot, scale=r.uniform(*size) * (1.6 if r.random() < .15 else 1)); o.visible_diffuse = False
 def smoke(color, y=3.4, power=1.2, seed=1, scale=.28, z=(-1, 12), dense=(.46, .74)):
     m = Mat('smoke'); n = m.noise(scale, 9, .56, m.pos((1, 1, .62)), 1.4); g = m.node('ShaderNodeSeparateXYZ', {0: m.pos()}).outputs[2]
     fade = m.node('ShaderNodeMapRange', {0: g, 1: z[0], 2: z[1], 3: 1, 4: 0}).outputs[0]; a = m.node('ShaderNodeMath', {0: m.ramp(n, [(dense[0], 0.0), (dense[1], 1.0)]), 1: fade}, operation='MULTIPLY').outputs[0]

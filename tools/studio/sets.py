@@ -316,12 +316,12 @@ def million():
     top = polished('#060505', '#161210', '#c8933c', .95, .012, .75, .05); f = REACH['front']; box('top', (20, 3.4 + f, .3), (0, .4 - f, -.3), top, .05); brass = Mat('gold', color='#e0a94a', metal=1, rough=.2); brass.set(normal=brass.bump(brass.noise(50, 3, .6, brass.pos((1, 30, 1))), .08, .005)); box('trim', (20, .05, .12), (0, -3.02 - 2 * f, -.24), brass, .02)
     def bar(loc, a, s=1): o = add('bar', [(-1.3, -.55, 0), (1.3, -.55, 0), (1.3, .55, 0), (-1.3, .55, 0), (-1.12, -.4, .5), (1.12, -.4, .5), (1.12, .4, .5), (-1.12, .4, .5)], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], brass, False); m = o.modifiers.new('b', 'BEVEL'); m.width = .05; m.segments = 4; o.location = loc; o.rotation_euler = (0, 0, a); o.scale = (s,) * 3
     for l, a in (((3.9, .9, 0), .35), ((3.8, 2.1, 0), .1), ((3.9, 1.5, .5), -.15), ((-4.0, 1.4, 0), -.4), ((-4.4, 2.5, 0), .15), ((-4.2, 2.0, .5), .5)): bar(l, a)
-    bokeh(('#ffb347', '#ffd48a', '#ff8a2a', '#fff0d0'), 170, (26, 60), (-26, 26), (-2, 16), (.22, .55), 2.6, 7); backdrop('#2a1807', '#070504', 60, (-6, 16), .5); world('night', .35, 2, tint='#ffe0b0'); softbox((-6, -5, 7), (0, 0, 2), 3.5, 370, '#fff0dc'); back = [softbox((5, 5, 6), (0, 0, 1.4), 3, 700, '#ffbe6a'), softbox((-3, 8, 5), (0, 0, 1.6), 3, 420, '#ffa94a')]
+    bokeh(('#ffb347', '#ffd48a', '#ff8a2a', '#fff0d0'), 170, (26, 60), (-26, 26), (-2, 16), (.22, .55), 2.6, 7, quiet=True); backdrop('#2a1807', '#070504', 60, (-6, 16), .5); world('night', .35, 2, tint='#ffe0b0'); softbox((-6, -5, 7), (0, 0, 2), 3.5, 370, '#fff0dc'); back = [softbox((5, 5, 6), (0, 0, 1.4), 3, 700, '#ffbe6a'), softbox((-3, 8, 5), (0, 0, 1.6), 3, 420, '#ffa94a')]
     for o in back: o.visible_glossy = not REACH['front']   # a long polished top would mirror the lamps themselves
 @shot('Player')
 def player():
     top = Mat('blackglass', color='#040407', rough=.06, spec=.7, coat=.5); top.set(rough=top.ramp(top.noise(1.4, 8, .7), [(.4, .03), (.75, .22)])); f = REACH['front']; box('top', (30, 7 + f, .3), (0, 3 - f, -.3), top, .05)
-    bokeh(('#ff3f9a', '#3aa0ff', '#7a4dff', '#ff8fd0', '#66e0ff'), 150, (24, 56), (-26, 26), (-1, 17), (.25, .6), 2.6, 11)
+    bokeh(('#ff3f9a', '#3aa0ff', '#7a4dff', '#ff8fd0', '#66e0ff'), 150, (24, 56), (-26, 26), (-1, 17), (.25, .6), 2.6, 11, quiet=True)
     for x, z, w, c in ((-9, 6.5, 3.2, '#ff2f8e'), (8, 7.6, 3.6, '#2f8bff'), (1.5, 9.2, 2.4, '#7b45ff')): o = add('neon', [(-w, 24, z), (w, 24, z), (w, 24, z + .22), (-w, 24, z + .22)], [(0, 1, 2, 3)], glow(c, 5), False); o.location.x = x
     drops((-6, 6, -3, 3), FLAT, 200, 12, (.015, .06)); backdrop('#170d33', '#05040c', 60, (-6, 18), .6); world('night', .25, 0, tint='#b7a8ff'); softbox((-7, 3, 5), (0, 0, 2), 2.2, 760, '#ff4fa6', 5); softbox((7, 3, 5), (0, 0, 2), 2.2, 760, '#3f97ff', 5); softbox((-3, -9, 7), (0, 0, 2), 3.5, 300, '#f3efff')
 @shot('Intense aura')

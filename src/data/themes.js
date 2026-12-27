@@ -5,7 +5,7 @@
 //   base    the darkest colour of the set; keep it dark, the headline is pale
 //   edge, spill    smoke and light in the second scene;  rim  light on the edges of the glass
 //   wash    the pale colour of its box in the shop
-//   shade   how far the set darkens under the copy, 0 to 1: bright sets need more
+//   shade   how far the set darkens under the copy: bright sets need up to 1, lights behind the headline a little more
 const world = (mood, [base, edge, spill, rim], wash, shade = 0) => ({ mood, base, edge, spill, rim, wash, shade });
 
 export const THEMES = {
@@ -21,7 +21,7 @@ export const THEMES = {
   'Aqua Frost': world('Ice and cold air', ['#0a1822', '#86b4cf', '#3f6f8c', '#cdeaff'], '#e2eaee', 0.75),
   'Coffee crush': world('Warm roasted coffee', ['#120905', '#6d3514', '#6e3a18', '#e8b27a'], '#e9dbc9'),
   'Eternal love': world('Deep red romance', ['#1f0308', '#210207', '#a32a2a', '#ff8f86'], '#f2dad6', 0.5),
-  Millionaire: world('Gold and city lights', ['#0d0904', '#c0862a', '#85560f', '#ffd27a'], '#f1e6cc', 0.35),
+  Millionaire: world('Gold and city lights', ['#0d0904', '#c0862a', '#85560f', '#ffd27a'], '#f1e6cc', 0.8),
   'Gentleman code': world('Fine tailored cloth', ['#0b0e14', '#3a4658', '#4a5a72', '#d0dbe8'], '#e1e3e3', 0.2),
   'Homme Noir': world('Black satin', ['#060607', '#030304', '#55525a', '#dadae6'], '#dfdcd8', 0.65),
   'Musky secret': world('Soft moonlit mist', ['#100e16', '#a08e9c', '#54495f', '#e6d8e2'], '#e9e1e0', 0.4),
@@ -30,5 +30,5 @@ export const THEMES = {
   'Chill Wave': world('Cool evening waves', ['#0a2230', '#d07f38', '#5a4334', '#a9d8e8'], '#dee8e8', 0.3),
   'Intense aura': world('Glowing light', ['#0e0618', '#a3389a', '#5a2478', '#e0a0f5'], '#eadfe9'),
   'Crimson fruit': world('Ripe red fruit', ['#1c0309', '#c01f34', '#80121f', '#ff8d82'], '#f3dbd6', 0.2),
-  Player: world('Night lights', ['#070614', '#5b2fd0', '#3a2488', '#b9a4ff'], '#e2dfec', 0.5),
+  Player: world('Night lights', ['#070614', '#5b2fd0', '#3a2488', '#b9a4ff'], '#e2dfec', 0.8),
 };

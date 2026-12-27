@@ -71,7 +71,7 @@ test('every perfume has words and colours of its own', () => {
   for (const [name, t] of Object.entries(THEMES)) {
     assert.ok(t.mood.length > 3 && t.mood.length <= 26, `${name}: "${t.mood}" fits under the name`);
     for (const key of ['base', 'edge', 'spill', 'rim', 'wash']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
-    assert.ok(t.shade >= 0 && t.shade <= 1, name);
+    assert.ok(t.shade >= 0 && t.shade <= 1.4, name);
   }
   assert.equal(new Set(Object.values(THEMES).map((t) => t.mood)).size, scents.length);
 });

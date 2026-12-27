@@ -42,8 +42,8 @@ vec3 plate(vec2 p) {
   // Light through moving leaves.
   col *= 1.0 + 0.16 * (vnoise(vec3(at * 0.42 + vec2(uTime * 0.05, 0.0), uTime * 0.13)) - 0.5);
   // The set falls into shade where the copy lies: beside and below the bottles, or only below them on tall screens.
-  float below = 1.0 - smoothstep(mix(-1.5, -2.0, uPortrait), mix(-0.4, -0.1, uPortrait), at.y);
-  float copy = max(below, smoothstep(1.7, 4.4, abs(at.x)) * (1.0 - uPortrait));
+  float below = 1.0 - smoothstep(mix(-1.0, -2.0, uPortrait), mix(-0.25, -0.1, uPortrait), at.y);
+  float copy = max(below, smoothstep(0.6, 6.0, abs(at.x)) * (1.0 - uPortrait));
   // Deepened as a longer exposure would be, not greyed: the colours stay full.
   col = pow(col, vec3(1.0 + 0.7 * uShade * copy)) * (1.0 - 0.6 * uShade * copy);
   return col * mix(0.25, 1.0, uDawn);

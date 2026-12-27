@@ -61,10 +61,10 @@ html:not([data-tone='light']) .head { background: rgb(11 9 8 / 0.42); }
 .pane--hero { justify-content: space-between; align-items: center; text-align: center; padding-top: 96px; }
 .pane--hero > * { max-width: none; opacity: calc(var(--show, 1) * var(--open)); }
 .pane--hero h1 span { translate: 0 calc((1 - var(--open)) * 0.25em); }
-.pane--hero h1 { text-shadow: 0 0 0.5em rgb(11 9 8 / 0.4); width: 100%; display: flex; justify-content: space-between; align-items: center; flex: 1; }
+.pane--hero h1 { text-shadow: 0 0 0.12em rgb(11 9 8 / 0.55), 0 0 0.5em rgb(11 9 8 / 0.5); text-shadow: 0 0 0.5em rgb(11 9 8 / 0.4); width: 100%; display: flex; justify-content: space-between; align-items: center; flex: 1; }
 .hero__buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
 .hero__sizes { display: flex; gap: 12px; }
-.hero__buy .btn:not(.btn--gold) { background-color: rgb(11 9 8 / 0.45); }
+.hero__buy .btn:not(.btn--gold) { background-color: rgb(11 9 8 / 0.6); }
 .pill { display: flex; align-items: center; border: 1px solid var(--hairline); border-radius: 99px; background: rgb(11 9 8 / 0.45); }
 .pill button { width: 52px; height: 48px; font-size: 1.125rem; }
 .pill__name { flex: 1; min-width: 13.5rem; padding: 7px 0 8px; }

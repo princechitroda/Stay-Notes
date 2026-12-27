@@ -8,6 +8,7 @@ const KEEP = 7; // pictures held at once: the chosen perfume's, its neighbours',
 /** The photographed sets, fetched when a perfume first needs one and let go again when others take its place. */
 export function createPlates() {
   const plates = new Map(); // least recently used first
+  let held = null; // the chosen perfume's, never let go
   const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', colorSpaceConversion: 'none' });
 
   function load(renderer, plate) {
@@ -26,15 +27,16 @@ export function createPlates() {
   }
 
   return {
-    /** The set for a perfume in one of the two shapes. `ready` turns true once it can be drawn. */
-    get(name, shape) {
+    /** The set for a perfume in one of the two shapes. `ready` turns true once it can be drawn. `hold` keeps it. */
+    get(name, shape, hold = false) {
       const key = `${pictureName(name)}-${shape}`;
-      const plate = plates.get(key) ?? { url: files[`../../assets/scenes/${key}.webp`], ...(name === STAGE ? STAGES : PLATES)[shape], shade: 0, tint: null, amount: 0, ready: false };
+      const plate = plates.get(key) ?? { name, url: files[`../../assets/scenes/${key}.webp`], ...(name === STAGE ? STAGES : PLATES)[shape], shade: 0, tint: null, amount: 0, ready: false };
       plates.delete(key);
       plates.set(key, plate);
+      if (hold) held = plate;
       for (const [old, p] of plates) {
         if (plates.size <= KEEP) break;
-        if (p.amount > 0 || p === plate) continue;
+        if (p.amount > 0 || p === plate || p === held || p.name === STAGE) continue;
         p.gone = true;
         p.texture?.dispose();
         p.texture?.image.close();

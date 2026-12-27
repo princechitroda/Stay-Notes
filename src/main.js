@@ -37,6 +37,7 @@ document.querySelectorAll('.pane .quote, #manifesto').forEach(splitWords);
 
 let selected = findScent(DEFAULT_SCENT);
 let act = null;
+let settled = 0;
 
 /** False once the shop completely covers the canvas, which then need not be drawn. Its top corners are rounded. */
 const sheet = $('.shop');
@@ -80,7 +81,9 @@ const shop = createShop({
   onScent: (scent) => {
     selected = scent;
     stage?.setScent(scent);
-    if (act === 'halo') stage?.anticipate(neighbours());
+    // Only once the visitor pauses: in quick steps every perfume passed would queue ahead of the one wanted.
+    clearTimeout(settled);
+    settled = setTimeout(() => act === 'halo' && stage?.anticipate(neighbours()), 500);
   },
   onDialog: cursor.raise,
 });
