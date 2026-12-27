@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { band, COLOUR, FINISH, monogram, surface, text, texture, wordmark } from '../lib/print.js';
+import { band, COLOUR, FINISH, FONT, lockup, surface, text, texture } from '../lib/print.js';
 import { paper } from '../bottles/materials.js';
 
 const W = 600;
@@ -26,9 +26,8 @@ function paint(g, ink, front) {
   g.fillRect(0, 292, W, 3);
   if (!front) return;
   g.fillStyle = ink.ink;
-  monogram(g, W / 2, 500, 190);
-  wordmark(g, W / 2, 690, 84);
-  text(g, 'crafted to stay', W / 2, 840, 26, { track: 0.2 });
+  lockup(g, W / 2, 400, 370);
+  text(g, 'Crafted to Stay', W / 2, 850, 44, { font: FONT.tagline, bold: 0.025 });
 }
 
 /** The presentation box: 1 wide, 2.5 tall, standing on y = 0. `print` repaints it once fonts arrive. */

@@ -16,12 +16,14 @@ export const SIZES = ['20 ml', '100 ml'];
 export const DEFAULT_SCENT = 'Chill Wave';
 
 const LIQUID = { gold: '#f1dfb4', aqua: '#8fd6df' };
+// Colours seen in photographs of the real bottles.
+const SEEN = { Player: '#f5f1e4', 'Musky secret': '#f3e8c4', 'Coffee crush': '#efe2ae', 'Aqua Desire': '#6fc4bd' };
 
 export const scents = TIERS.flatMap((tier) =>
   tier.names.map((name) => ({
     name,
     prices: { '20 ml': tier.ml20, '100 ml': tier.ml100 },
-    liquid: name.startsWith('Aqua') ? LIQUID.aqua : LIQUID.gold,
+    liquid: SEEN[name] ?? (name.startsWith('Aqua') ? LIQUID.aqua : LIQUID.gold),
   })),
 );
 

@@ -1,5 +1,6 @@
 import { scents, searchScents, findScent, SIZES, DEFAULT_SCENT } from '../data/catalog.js';
 import { NOTES, NOTE_KEYS } from '../data/notes.js';
+import { PHOTOS, PHOTO_SIZE } from '../data/photos.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,6 +41,19 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
     $('said').textContent = `${name}, ${bottle}, added to your bag. ${bag.count()} in total.`;
   };
 
+  /** Add a bottle and confirm it on the button that was pressed. */
+  function addFrom(button, name, bottle) {
+    bag.add(name, bottle);
+    announce(name, bottle);
+    clearTimeout(button.timer);
+    button.label ??= button.textContent;
+    button.textContent = 'Added to bag ✓';
+    button.timer = setTimeout(() => {
+      button.textContent = button.label;
+      button.label = undefined;
+    }, 1500);
+  }
+
   const stepper = (name, bottle, quantity) => `<span class="qty">
     <button data-step="-1" aria-label="One less ${name}, ${bottle}">−</button><b>${quantity}</b><button data-step="1" aria-label="One more ${name}, ${bottle}">+</button></span>`;
 
@@ -77,6 +91,16 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
     drawControls();
   }
 
+  function drawPhotos() {
+    $('photos').innerHTML = PHOTOS.map(({ name, small, large }) => {
+      const price = `₹${findScent(name).prices[PHOTO_SIZE]}`;
+      return `<figure data-scent="${name}">
+        <img src="${small}" srcset="${small} 480w, ${large} 840w" sizes="(max-width: 759px) 45vw, 25vw" width="480" height="768" loading="lazy" decoding="async" alt="${name}, ${PHOTO_SIZE} bottle">
+        <figcaption>${name}</figcaption>
+        <button class="btn" data-photo-add aria-label="Add ${name}, ${PHOTO_SIZE}, ${price}, to bag">Add ${PHOTO_SIZE} · ${price}</button></figure>`;
+    }).join('');
+  }
+
   function drawBag() {
     const count = bag.count();
     $('bag-open').textContent = `Bag (${count})`;
@@ -99,18 +123,14 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   on($('scent-prev'), 'click', () => step(-1));
   on($('scent-next'), 'click', () => step(1));
   for (const b of document.querySelectorAll('[data-hero-add]')) {
-    on(b, 'click', () => {
-      bag.add(current.name, b.dataset.heroAdd);
-      announce(current.name, b.dataset.heroAdd);
-      clearTimeout(b.timer);
-      b.label ??= b.textContent;
-      b.textContent = 'Added to bag ✓';
-      b.timer = setTimeout(() => {
-        b.textContent = b.label;
-        b.label = undefined;
-      }, 1500);
-    });
+    on(b, 'click', () => addFrom(b, current.name, b.dataset.heroAdd));
   }
+  on($('photos'), 'click', (e) => {
+    const { scent } = e.target.closest('[data-scent]')?.dataset ?? {};
+    if (!scent) return;
+    if (e.target.matches('[data-photo-add]')) addFrom(e.target, scent, PHOTO_SIZE);
+    select(findScent(scent));
+  });
   for (const b of document.querySelectorAll('[data-note]')) {
     on(b, 'click', () => {
       note = b.dataset.note;
@@ -188,6 +208,7 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
 
   const unsubscribe = bag.subscribe(drawBag);
   drawCollection();
+  drawPhotos();
   drawBag();
   select(current);
   return {
