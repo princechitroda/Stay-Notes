@@ -17,7 +17,7 @@ export function createScenery({ full }) {
     uOrb: { value: new THREE.Vector3() }, uSubject: { value: new THREE.Vector2() }, uPointer: { value: new THREE.Vector2() },
     uAir: { value: new THREE.Color() }, uDawn: { value: 1 }, uHorizon: { value: 0 },
   };
-  const ACTS = { stone: 'isStone', flora: 'isFlora', collection: 'isCollection' };
+  const ACTS = { stone: 'isStone' };
   const passes = Object.entries(ACTS).map(([act, weight]) => ({
     act,
     weight,
@@ -29,7 +29,7 @@ export function createScenery({ full }) {
     }),
   }));
 
-  // The first act: one painting per theme, made when a perfume first needs it. Themes that share a scene share
+  // The first scene: one painting per theme, made when a perfume first needs it. Themes that share a scene share
   // its shader, so switching between them costs nothing.
   const worlds = new Map();
   let current = null;

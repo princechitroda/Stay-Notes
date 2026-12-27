@@ -248,9 +248,8 @@ export function createDrift({ full, compile }) {
     make,
     /**
      * `presence` 0..1 brings them on set. `clear` lists rectangles, in pixels, that they must not cover.
-     * `beside` keeps them to the bottle's side of the page, next to the list.
      */
-    update({ time, dt, presence, camera, width, height, portrait, clear, beside }) {
+    update({ time, dt, presence, camera, width, height, portrait, clear }) {
       group.visible = presence > 0.001;
       if (!group.visible) return;
       if (wanted) make(wanted.kind);
@@ -277,7 +276,7 @@ export function createDrift({ full, compile }) {
         const phase = i * 2.399;
         const big = size * (0.78 + ((i * 37) % 10) * 0.05) * (portrait ? 0.86 : 1);
         position.set(
-          x * (beside ? 0.82 : 1) + Math.sin(time * 0.21 + phase) * 0.14,
+          x + Math.sin(time * 0.21 + phase) * 0.14,
           y + Math.sin(time * 0.29 + phase * 1.7) * 0.16 - (1 - presence) * 3,
           z,
         );
@@ -294,7 +293,7 @@ export function createDrift({ full, compile }) {
 
         if (hangs) euler.set(0.32 + 0.2 * Math.sin(time * 0.4 + phase), phase + time * 0.12, 0.34 * Math.sin(time * 0.31 + phase * 1.3));
         else euler.set(phase + time * (0.1 + (i % 3) * 0.05), phase * 1.9 + time * (0.13 - (i % 4) * 0.06), phase * 0.7 + time * 0.06 * (i % 2 ? 1 : -1));
-        const up = beside && !portrait && x > 3.5 ? 0 : smoothstep(grown * 1.6 - (i / total) * 0.6, 0, 1);
+        const up = smoothstep(grown * 1.6 - (i / total) * 0.6, 0, 1);
         const mesh = meshes[i % meshes.length];
         mesh.setMatrixAt(Math.floor(i / meshes.length), matrix.compose(position, quaternion.setFromEuler(euler), scale.setScalar(big * up * presence)));
       }

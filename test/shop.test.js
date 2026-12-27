@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
 import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
 import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
 import { THEMES } from '../src/data/themes.js';
+import { KINDS } from '../src/data/kinds.js';
+import { pictureName } from '../src/data/pictures.js';
 import { SCENES } from '../src/gl/scenery/worlds.js';
 import { keepClear } from '../src/gl/effects/clear.js';
 import { createQuality, firstStep, ladder } from '../src/gl/quality.js';
@@ -46,7 +49,7 @@ test('order goes to the Stay Note number with the original wording', () => {
 });
 
 test('story progress meets every act boundary and stays in range', () => {
-  const tops = [0, 100, 300, 600];
+  const tops = [0, 100, 300];
   tops.forEach((t, i) => assert.equal(storyProgress(t, tops, 2000), ACTS[i].from));
   assert.equal(storyProgress(2000, tops, 2000), 1);
   assert.equal(storyProgress(-50, tops, 2000), 0);
@@ -88,6 +91,15 @@ test('every perfume has a world of its own', () => {
     looks.add([t.scene, t.variant, t.base, t.pieces].join());
   }
   assert.equal(looks.size, scents.length);
+});
+
+test('every perfume has its pictures and exactly one quick filter', () => {
+  assert.deepEqual(Object.values(KINDS).flat().sort(), scents.map((s) => s.name).sort());
+  for (const { name } of scents) {
+    for (const size of ['small', 'large']) {
+      assert.ok(existsSync(new URL(`../src/assets/products/${pictureName(name)}-${size}.webp`, import.meta.url)), `${name} ${size}`);
+    }
+  }
 });
 
 test('any published notes belong to real perfumes', () => {

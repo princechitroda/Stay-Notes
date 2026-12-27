@@ -93,7 +93,6 @@ export function createBottles({ full }) {
   return {
     signature,
     travel,
-    grain,
     ready: loadPrintFonts().then(print),
     /** Names and liquids move to the new scent over the next half second. */
     setScent(scent) {

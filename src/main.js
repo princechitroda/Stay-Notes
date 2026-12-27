@@ -33,37 +33,15 @@ let stage = null;
 let flat = false; // no WebGL: the page's own background stands in for the scene
 let progress = 0;
 
-document.querySelectorAll('.pane h2, .pane .quote, #flora .verse, #manifesto').forEach(splitWords);
+document.querySelectorAll('.pane .quote, #manifesto').forEach(splitWords);
 
-// The Halo Flora title as laid out on screen: the lines of text, not their wider column.
-const titleLines = [...document.querySelectorAll('#flora .pane > *')].map((el) => {
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  return range;
-});
-const titleBox = () => {
-  const lines = titleLines.flatMap((range) => [...range.getClientRects()]);
-  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  for (const l of lines) {
-    box.left = Math.min(box.left, l.left);
-    box.top = Math.min(box.top, l.top);
-    box.right = Math.max(box.right, l.right);
-    box.bottom = Math.max(box.bottom, l.bottom);
-  }
-  return box;
-};
-
-// The third act belongs to Halo Flora, so the bottle wears that label there whatever is selected.
 let selected = findScent(DEFAULT_SCENT);
 let act = null;
-const dress = () => stage?.setScent(act === 'flora' ? findScent('Halo Flora') : selected);
 
-/** False while the page completely covers the canvas, which then need not be drawn. */
-const list = $('.shop__list');
-const about = $('.about');
+/** False once the shop completely covers the canvas, which then need not be drawn. Its top corners are rounded. */
+const sheet = $('.shop');
+const uncovered = () => sheet.getBoundingClientRect().top > -30;
 const narrow = matchMedia('(max-width: 759px)');
-const uncovered = () =>
-  narrow.matches ? list.getBoundingClientRect().top > 0 : about.getBoundingClientRect().top + innerHeight * 0.45 > 0;
 
 /** The part of a small first screen, top to bottom, that the header and the controls leave to the bottles. */
 const heroRoom = () => ({
@@ -71,10 +49,9 @@ const heroRoom = () => ({
   bottom: $(narrow.matches ? '.pane--hero h1' : '.hero__buy').offsetTop,
 });
 
-/** What floating pieces must leave clear: the copy and controls of the act on show. */
-const TEXT = { halo: ['.head', '.pane--hero h1 span:first-child', '.pane--hero h1 span:last-child', '.hero__buy'], collection: ['.head', '.shop__list'] };
-const textAreas = Object.fromEntries(Object.entries(TEXT).map(([id, list]) => [id, list.map($)]));
-const textBoxes = (id) => textAreas[id].map((el) => el.getBoundingClientRect());
+/** What floating pieces must leave clear: the first screen's copy and controls. */
+const textAreas = ['.head', '.pane--hero h1 span:first-child', '.pane--hero h1 span:last-child', '.hero__buy'].map($);
+const textBoxes = () => textAreas.map((el) => el.getBoundingClientRect());
 
 /** The perfumes one step either side of the chosen one. */
 const neighbours = () => [1, -1].map((by) => scents[(scents.indexOf(selected) + by + scents.length) % scents.length]);
@@ -84,11 +61,11 @@ const scroll = createScroll({
   onProgress: (p) => {
     progress = p;
     timeline.seek(p);
+    root.toggleAttribute('data-shop', sheet.getBoundingClientRect().top < innerHeight * 0.9);
   },
   onAct: (id) => {
     act = id;
     root.dataset.act = id;
-    dress();
   },
   onTick: (time, dt) => {
     const visible = uncovered();
@@ -96,7 +73,7 @@ const scroll = createScroll({
       timeline.seek(progress); // the stage may still be warming up behind the page
       document.body.style.backgroundColor = act === 'halo' ? THEMES[selected.name].base : timeline.state.backdrop;
     }
-    if (stage && visible) stage.render(time, dt, progress);
+    if (stage && visible) stage.render(time, dt);
   },
 });
 
@@ -106,12 +83,10 @@ const shop = createShop({
   scroll,
   onScent: (scent) => {
     selected = scent;
-    root.style.setProperty('--wash', THEMES[scent.name].wash);
-    dress();
+    stage?.setScent(scent);
     if (act === 'halo') stage?.anticipate(neighbours());
   },
-  onSize: (size) => stage?.setSize(size),
-  onBag: cursor.raise,
+  onDialog: cursor.raise,
 });
 
 const clips = createClips($('#photos'), { reducedMotion });
@@ -132,21 +107,21 @@ async function prepare(loader) {
   try {
     const { createStage } = await import('./gl/stage.js');
     loader.to(40);
-    made = createStage(canvas, timeline.state, { reducedMotion, titleBox, heroRoom, textBoxes });
+    made = createStage(canvas, timeline.state, { reducedMotion, heroRoom, textBoxes });
     timeline.seek(0);
     made.setScent(selected);
     await made.prepare((f) => loader.to(40 + f * 58));
     stage = made;
-    stage.setSize($('[data-size-pick][aria-pressed="true"]').dataset.sizePick);
-    dress();
+    stage.setScent(selected); // it may have been changed meanwhile
     document.body.style.backgroundColor = '';
-    // The other acts are made once the opening has played, or at once if the visitor is already on the move.
+    // The second scene is made once the opening has played, or at once if the visitor is already on the move.
     setTimeout(() => stage.finish().then(() => stage.anticipate(neighbours())), 1200);
   } catch (error) {
     console.warn('3D stage unavailable', error);
     made?.dispose();
   }
   flat = !stage;
+  root.toggleAttribute('data-flat', flat);
   timeline.seek(progress);
 }
 

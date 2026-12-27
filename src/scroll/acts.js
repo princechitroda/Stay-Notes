@@ -1,14 +1,16 @@
-// Story progress runs 0..1. Each act owns a fixed slice of it, whatever its height in the page,
-// so filtering the collection or a long mobile list never shifts the earlier acts.
+// Story progress runs 0..1. Each act owns a fixed slice of it, whatever its height in the page, so filtering the
+// shop never shifts the scenes before it. The last act is the shop: a page that slides up over the final scene.
 export const ACTS = [
-  { id: 'halo', from: 0, to: 0.2, tone: 'dark' },
-  { id: 'stone', from: 0.2, to: 0.4, tone: 'dark' },
-  { id: 'flora', from: 0.4, to: 0.6, tone: 'light' },
+  { id: 'halo', from: 0, to: 0.3, tone: 'dark' },
+  { id: 'stone', from: 0.3, to: 0.6, tone: 'dark' },
   { id: 'collection', from: 0.6, to: 1, tone: 'light' },
 ];
 
-// The last stretch of each act, spent travelling to the next, so a new act arrives already composed.
-export const BLEND = 0.055;
+// The last stretch of a scene, spent travelling to the next, so a new one arrives already composed.
+export const BLEND = 0.2;
+
+/** The acts with a 3D scene of their own. */
+export const SCENES = ACTS.slice(0, -1);
 
 /** Map a scroll position to story progress. `tops` holds each act's page offset, `end` the last scroll position. */
 export function storyProgress(scroll, tops, end) {
@@ -24,8 +26,8 @@ export function storyProgress(scroll, tops, end) {
 export const actAt = (progress) => ACTS.find((a) => progress < a.to) ?? ACTS[ACTS.length - 1];
 
 // Story progress a block of copy takes to arrive and to leave.
-const ARRIVE = 0.015;
-const LEAVE = 0.022;
+const ARRIVE = 0.022;
+const LEAVE = 0.033;
 
 /**
  * How much of an act's copy shows, 0 to 1. It arrives as its act settles and is gone before the scene moves on,
