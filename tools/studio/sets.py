@@ -188,7 +188,7 @@ def pacific():
     def rings(x, y): d = np.hypot((x - .2), (y - .5)); e = np.hypot(x + 9, y - 12); return -.55 + .1 * np.sin(d * 3.3) * np.exp(-d * .07) * (d > 2) + .05 * np.sin(e * 3.8) * np.exp(-e * .08) + .02 * fbm(x * .5, y * .5, 3, 2)
     sea(rings, water('#04233c', .035, .12, 1.4)); k = [rock(st, i + 5, .34, .6, 6, True) for i in range(3)]
     for i, (x, y, z, s) in enumerate([(-6.5, 5, -.7, 1.4), (7, 7.5, -.8, 1.9), (5.6, -3.2, -.9, .7), (-11, 17, -1, 3)]): copy(k[i % 3], (x, y, z), (0, 0, i * 2.1), s)
-    drops((-3, 3, -2, 1.6), FLAT, 130, 5); backdrop('#2a6f9a', '#04101f', 60, (-2, 20), .7, ('#6fa9cc', '#0b2236', .48)); world('night', .5, 1, tint='#8fc4ff'); softbox((-3, 13, 7), (0, 0, 1), 7, 1700, '#69b6ec'); softbox((-6, -6, 7), (0, 0, 2), 4, 270, '#dcebff')
+    drops((-3, 3, -2, 1.6), FLAT, 130, 5); backdrop('#2a6f9a', '#04101f', 60, (-2, 20), .7, ('#6fa9cc', '#0b2236', .48)); world('night', .5, 1, tint='#8fc4ff'); softbox((-3, 13, 7), (0, 0, 1), 7, 380 if REACH['front'] else 1700, '#69b6ec'); softbox((-6, -6, 7), (0, 0, 2), 4, 270, '#dcebff')
 @shot('Aqua Desire', '#9fdcd8')
 def aqua():
     st = stone('#9fa7a0', '#dcdcd0', 1.0, (.6, .3), .5, .3, wet=.4); slab(st, .2, 0, 3.4, 2.1, 1.7, 5, .08)
