@@ -4,9 +4,11 @@ import '@fontsource/cormorant-garamond/300-italic.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
 import '@fontsource/montserrat/300.css';
 import '@fontsource/montserrat/400.css';
-// Used only inside the printed labels.
 import '@fontsource/montserrat/500.css';
-import '@fontsource/playfair-display/400.css';
+// Used only inside the printed labels.
+import '@fontsource/jost/latin-400.css';
+import '@fontsource/jost/latin-500.css';
+import '@fontsource/belleza/latin-400.css';
 import 'lenis/dist/lenis.css';
 import './styles/tokens.css';
 import './styles/site.css';

@@ -69,17 +69,17 @@ function createSignature({ label, grain, shared, metals, full }) {
   };
 }
 
-/** 20 ml: the slim round travel bottle with its tall cap and full-wrap label. */
+/** 20 ml: the slim round travel bottle, in the proportions of the real one. */
 function createTravel({ label, grain, shared, metals, full }) {
   const group = new THREE.Group();
-  const glass = crystal({ foot: 0.28, shoulder: 2.5, thickness: 0.2 });
+  const glass = crystal({ foot: 0.18, shoulder: 2.36, thickness: 0.2 });
   blow(group, lathe([
-    [0, 0], [0.5, 0, 0.07], [0.5, 2.68, 0.17], [0.31, 2.7, 0.03], [0.3, 2.78],
+    [0, 0], [0.5, 0, 0.06], [0.5, 2.52, 0.15], [0.31, 2.54, 0.03], [0.3, 2.62],
   ], full ? 96 : 64), glass, metals.ghost);
-  mesh(group, lathe([[0, 0.27], [0.44, 0.27, 0.08], [0.44, 2.53, 0.015], [0, 2.53]]), perfume({ radius: 0.44, tube: 0.05, shared }));
-  mesh(group, new THREE.CylinderGeometry(0.2, 0.2, 0.2, 48), metals.steel, { y: 2.66 });
-  mesh(group, lathe([[0, 2.74], [0.385, 2.74, 0.015], [0.385, 3.94, 0.05], [0, 3.945]], 72), metals.black);
-  mesh(group, new THREE.CylinderGeometry(0.505, 0.505, 2.06, 96, 1, true, -Math.PI, Math.PI * 2), paper({ map: label.map, finish: label.finishMap, grain, name: label.uniforms }), { y: 1.39 });
+  mesh(group, lathe([[0, 0.17], [0.44, 0.17, 0.08], [0.44, 2.38, 0.015], [0, 2.38]]), perfume({ radius: 0.44, tube: 0.05, shared }));
+  mesh(group, new THREE.CylinderGeometry(0.2, 0.2, 0.2, 48), metals.steel, { y: 2.5 });
+  mesh(group, lathe([[0, 2.58], [0.37, 2.58, 0.015], [0.37, 3.72, 0.035], [0, 3.725]], 72), metals.black);
+  mesh(group, new THREE.CylinderGeometry(0.505, 0.505, 1.97, 96, 1, true, -Math.PI, Math.PI * 2), paper({ map: label.map, finish: label.finishMap, grain, name: label.uniforms }), { y: 1.285 });
   return { group };
 }
 

@@ -114,6 +114,13 @@ html:not([data-act='collection']) .bar { display: none; }
 .empty { padding: 28px 0; }
 .empty .btn { margin-top: 20px; }
 
+.real { grid-column: 2; padding-top: 90px; opacity: var(--show, 1); }
+.real__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 20px; margin-top: 30px; }
+.real figure { margin: 0; }
+.real img { display: block; width: 100%; height: auto; border-radius: 18px; }
+.real figcaption { padding: 14px 0 10px; font: 400 1.5rem/1.2 var(--serif); }
+.real .btn { width: 100%; min-height: 44px; padding: 10px 8px; border-color: var(--ink); }
+
 .about { position: relative; padding: 52svh var(--gutter) 20svh; background: linear-gradient(transparent, var(--sand) 45svh); text-align: center; }
 .about p { max-width: 24em; margin: 36px auto 0; font: 300 var(--verse) / 1.4 var(--serif); text-wrap: pretty; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 40px; padding: 36px var(--gutter) calc(36px + env(safe-area-inset-bottom, 0px)); background: var(--sand); border-top: 1px solid var(--hairline); }
@@ -160,6 +167,9 @@ html:not([data-act='collection']) .bar { display: none; }
   /* The stage holds the top of the screen; the list scrolls beneath it with its controls pinned below. */
   .shop { --dock: 38svh; display: block; padding: var(--dock) 0 0; }
   .shop__list { padding: 26px var(--gutter) 40px; background: var(--sand); }
+  .real { position: relative; z-index: 2; padding: 40px var(--gutter) 30px; background: var(--sand); }
+  .real__grid { gap: 26px 12px; margin-top: 22px; }
+  .real img { border-radius: 14px; }
   .tools { top: var(--dock); margin: 12px calc(var(--gutter) * -1) 0; padding: 8px var(--gutter); gap: 14px; background: var(--sand); border-radius: 0; }
   .tools input { font-size: 1.125rem; }
   .segment--size button { padding: 9px 14px; }

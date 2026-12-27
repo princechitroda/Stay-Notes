@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { band, COLOUR, FINISH, FONT, monogram, surface, text, texture, wordmark } from '../lib/print.js';
+import { band, COLOUR, FINISH, FONT, lockup, surface, text, texture } from '../lib/print.js';
 
 // Artwork for the two real labels, each laid out in its own units and painted at any resolution.
 // `name` is the box [x, y, width, height] that holds the perfume's name, with its type size and baseline.
@@ -18,44 +18,46 @@ const LABEL_100 = {
     g.lineWidth = 2.5;
     g.strokeRect(20, 20, 984, 922);
     g.fillStyle = ink.ink;
-    monogram(g, 512, 142, 168);
-    wordmark(g, 512, 300, 70);
-    text(g, 'Crafted to Stay', 512, 590, 42, { font: FONT.serif });
+    lockup(g, 512, 62, 300);
+    text(g, 'Crafted to Stay', 512, 596, 50, { font: FONT.tagline, bold: 0.025 });
     g.fillStyle = ink.onBand;
-    text(g, '100 ML', 212, 878, 30, { track: 0.06 });
-    text(g, 'Eau de Parfum', 512, 878, 38, { font: FONT.serif });
-    text(g, '3.4 FL OZ', 812, 878, 30, { track: 0.06 });
+    text(g, '100 ML', 212, 878, 32, { track: 0.03 });
+    text(g, 'Eau de parfum', 512, 878, 40, { gap: 0.12 });
+    text(g, '3.4 FL. OZ', 812, 878, 32, { track: 0.03 });
   },
   name: { box: [112, 400, 800, 150], size: 100, baseline: 500, max: 780 },
 };
 
-// Wraps the whole bottle, so the wave starts and ends at the same height. The front is the middle.
+// Measured from photographs of the real bottle. Wraps all the way round, so the wave starts and ends at the same
+// height. The front is the middle.
 const LABEL_20 = {
   width: 2048,
-  height: 1327,
+  height: 1271,
   static(g, ink) {
     g.fillStyle = ink.paper;
-    g.fillRect(0, 0, 2048, 1327);
+    g.fillRect(0, 0, 2048, 1271);
     const edge = (c) => {
       for (let i = 0; i <= 96; i++) {
-        const y = 1327 * (0.688 + 0.034 * Math.sin((i / 96 - 0.5) * Math.PI * 2));
+        const y = 1271 * (0.682 + 0.037 * Math.sin((i / 96 - 0.5) * Math.PI * 2));
         if (i) c.lineTo((i / 96) * 2048, y);
         else c.moveTo(0, y);
       }
     };
-    band(g, ink, { width: 2048, height: 1327, edge, top: 860, foil: 6, veins: 60 });
+    band(g, ink, { width: 2048, height: 1271, edge, top: 820, foil: 6, veins: 60 });
     g.fillStyle = ink.foil;
-    for (const y of [30, 1281, 1301]) g.fillRect(0, y, 2048, 2.5);
+    for (const y of [26, 1250]) g.fillRect(0, y, 2048, 3.5);
     g.fillStyle = ink.ink;
-    monogram(g, 1024, 176, 194);
-    wordmark(g, 1024, 354, 82);
-    text(g, 'Crafted to Stay', 1024, 826, 62);
+    lockup(g, 1024, 62, 352);
+    text(g, 'Crafted to Stay', 1024, 810, 73, { font: FONT.tagline, bold: 0.025 });
     g.fillStyle = ink.onBand;
-    text(g, 'Eau de parfum', 1024, 1168, 56);
-    text(g, '20 ML | 0.68 FL. OZ', 1024, 1244, 52);
+    text(g, 'Eau de parfum', 1024, 1144, 59, { gap: 0.12 });
+    text(g, '20 ML | 0.68 FL. OZ', 1024, 1219, 52, { gap: 0.06 });
   },
-  name: { box: [694, 536, 660, 150], size: 100, baseline: 636, max: 640 },
+  name: { box: [684, 520, 680, 150], size: 106, baseline: 621, max: 660 },
 };
+
+/** The labels give every word a capital: the catalogue's "Coffee crush" is "Coffee Crush" on the bottle. */
+const asPrinted = (name) => name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 /**
  * A label in two layers. The artwork is painted once; the name is a small mask of its own, so changing scent
@@ -86,7 +88,7 @@ export function createLabel(art, scale) {
     g.fillStyle = '#000';
     g.fillRect(0, 0, width, height);
     g.fillStyle = '#fff';
-    text(g, layer.name, width / 2, art.name.baseline - y, art.name.size, { weight: 500, max: art.name.max });
+    text(g, asPrinted(layer.name), width / 2, art.name.baseline - y, art.name.size, { weight: 500, gap: 0.1, max: art.name.max });
     layer.texture.needsUpdate = true;
   };
 

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
+import { MARK } from './mark.js';
 
 // Everything printed: the monogram, wordmark, marble and foil that labels and the box share.
-export const FONT = { serif: "'Playfair Display', Georgia, serif", sans: 'Montserrat, sans-serif' };
-export const loadPrintFonts = () =>
-  Promise.all([document.fonts.load('400 40px "Playfair Display"'), document.fonts.load('500 40px Montserrat'), document.fonts.load('400 40px Montserrat')]);
+export const FONT = { tagline: 'Belleza, Georgia, serif', sans: 'Jost, Montserrat, sans-serif' };
+export const loadPrintFonts = () => Promise.all(['400 40px Belleza', '400 40px Jost', '500 40px Jost'].map((font) => document.fonts.load(font)));
 
 // The same artwork is painted twice: once in colour, once as a finish map (green: roughness, blue: metalness).
-export const COLOUR = { paper: '#F7F2E8', ink: '#14100C', band: '#0B0908', foil: '#D4A14A', onBand: '#EFE7DC', vein: 'rgba(214,190,150,0.34)' };
-export const FINISH = { paper: 'rgb(0,205,0)', ink: 'rgb(0,120,0)', band: 'rgb(0,95,0)', foil: 'rgb(0,80,255)', onBand: 'rgb(0,120,0)', vein: 'rgb(0,90,40)' };
+export const COLOUR = { paper: '#F7F5F0', ink: '#14100C', band: '#0B0908', foil: '#D4A14A', onBand: '#EFE7DC', vein: 'rgba(214,190,150,0.34)' };
+export const FINISH = { paper: 'rgb(0,150,0)', ink: 'rgb(0,120,0)', band: 'rgb(0,95,0)', foil: 'rgb(0,80,255)', onBand: 'rgb(0,120,0)', vein: 'rgb(0,90,40)' };
 
 export function surface(width, height, scale) {
   const canvas = document.createElement('canvas');
@@ -25,10 +25,11 @@ export function texture(canvas, { colour = false } = {}) {
   return t;
 }
 
-export function text(g, string, x, y, size, { font = FONT.sans, weight = 400, track = 0, max = Infinity } = {}) {
+export function text(g, string, x, y, size, { font = FONT.sans, weight = 400, track = 0, gap = 0, bold = 0, max = Infinity } = {}) {
   const set = (px) => {
     g.font = `${weight} ${px}px ${font}`;
     g.letterSpacing = `${px * track}px`;
+    g.wordSpacing = `${px * gap}px`;
   };
   set(size);
   const width = g.measureText(string).width;
@@ -36,51 +37,34 @@ export function text(g, string, x, y, size, { font = FONT.sans, weight = 400, tr
   g.textAlign = 'center';
   // Tracking adds a trailing gap: shift by half of it to stay centred.
   g.fillText(string, x + (size * track) / 2, y);
-  g.letterSpacing = '0px';
+  if (bold) {
+    g.strokeStyle = g.fillStyle;
+    g.lineWidth = size * bold;
+    g.strokeText(string, x + (size * track) / 2, y);
+  }
+  g.letterSpacing = g.wordSpacing = '0px';
 }
 
-/** A calligraphic stroke through [x, y, width] knots. */
-function ribbon(g, knots) {
-  const curve = new THREE.CatmullRomCurve3(knots.map(([x, y, w]) => new THREE.Vector3(x, y, w)), false, 'centripetal');
-  const points = curve.getPoints(knots.length * 10);
-  const side = (sign) =>
-    points.map((p, i) => {
-      const a = points[Math.max(0, i - 1)];
-      const b = points[Math.min(points.length - 1, i + 1)];
-      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const half = (sign * p.z) / 2 / length;
-      return [p.x - (b.y - a.y) * half, p.y + (b.x - a.x) * half];
-    });
-  g.beginPath();
-  [...side(1), ...side(-1).reverse()].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.fill();
-}
+/** Draw one part of the mark, centred on x, `height` tall, with its top edge at y. */
+const draw = (part) => {
+  const outline = new Path2D(part.path);
+  return (g, x, y, height) => {
+    const k = height / part.height;
+    g.save();
+    g.translate(x - part.centre * k, y - part.top * k);
+    g.scale(k, k);
+    g.fill(outline, 'evenodd');
+    g.restore();
+  };
+};
+export const monogram = draw(MARK.monogram);
+export const wordmark = draw(MARK.wordmark);
 
-// Traced by eye from the printed Stay Note label. Units: 370 tall, centred on 0,0.
-const S_STROKE = [
-  [52, -118, 14], [66, -132, 9], [58, -158, 5], [32, -178, 5], [2, -183, 6], [-30, -174, 12], [-50, -150, 20],
-  [-52, -122, 30], [-36, -92, 40], [0, -64, 47], [42, -40, 48], [72, -12, 40], [82, 20, 26], [74, 50, 13],
-  [44, 76, 6], [4, 86, 5], [-38, 74, 5], [-68, 44, 5], [-83, 4, 5], [-76, -34, 5], [-56, -62, 6],
-];
-const CRESCENT = [
-  [-50, -66, 5], [-86, -36, 12], [-113, 8, 24], [-117, 58, 31], [-98, 110, 35], [-56, 150, 34], [-4, 168, 25],
-  [54, 154, 13], [98, 116, 7], [122, 66, 5], [126, 20, 5], [110, -20, 5], [84, -44, 6],
-];
-export function monogram(g, x, y, height) {
-  g.save();
-  g.translate(x, y);
-  g.scale(height / 370, height / 370);
-  ribbon(g, S_STROKE);
-  ribbon(g, CRESCENT);
-  g.beginPath();
-  g.arc(48, -116, 20, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-}
-
-export function wordmark(g, x, y, size) {
-  text(g, 'STAY', x, y, size, { font: FONT.serif });
-  text(g, 'NOTE', x, y + size * 0.86, size, { font: FONT.serif });
+/** Monogram and wordmark together, spaced as on the label. */
+export function lockup(g, x, y, height) {
+  const k = height / (MARK.wordmark.top + MARK.wordmark.height - MARK.monogram.top);
+  monogram(g, x + (MARK.monogram.centre - 520) * k, y, MARK.monogram.height * k);
+  wordmark(g, x, y + (MARK.wordmark.top - MARK.monogram.top) * k, MARK.wordmark.height * k);
 }
 
 /** Fine marble veins inside the current clip. Seeded, so both passes and every load match. */
