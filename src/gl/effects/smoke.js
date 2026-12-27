@@ -6,7 +6,7 @@ import { NOISE } from '../lib/glsl.js';
  * drawn on a near sheet and the part behind on a far one, so the smoke truly wraps the glass.
  */
 export function createSmoke({ full }) {
-  const uniforms = { uTime: { value: 0 }, uAmount: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uAmount: { value: 0 }, uShade: { value: new THREE.Color() }, uLight: { value: new THREE.Color() } };
   const geometry = new THREE.PlaneGeometry(7, 8.5);
   const group = new THREE.Group();
   for (const side of [-1, 1]) {
@@ -21,6 +21,7 @@ export function createSmoke({ full }) {
         #include <common>
         varying vec2 vPos;
         uniform float uTime, uAmount, uSide;
+        uniform vec3 uShade, uLight;
         ${NOISE}
         void main() {
           float y = vPos.y, sum = 0.0;
@@ -47,8 +48,8 @@ export function createSmoke({ full }) {
           fade *= 1.0 - 0.72 * step(0.0, uSide) * smoothstep(1.25, 0.8, abs(vPos.x)) * smoothstep(0.2, 0.7, y) * smoothstep(3.3, 2.7, y);
           fade *= 1.0 - 0.6 * step(0.0, uSide) * smoothstep(0.85, 0.5, abs(vPos.x)) * smoothstep(3.3, 3.8, y) * smoothstep(5.5, 5.0, y);
           // Brightest where the lamp from the top left catches it.
-          vec3 gold = mix(vec3(0.95, 0.50, 0.17), vec3(1.0, 0.76, 0.45), saturate(0.5 - vPos.x * 0.22));
-          gl_FragColor = vec4(gold * sum * fade * uAmount * 0.55, 1.0);
+          vec3 tone = mix(uShade, uLight, saturate(0.5 - vPos.x * 0.22));
+          gl_FragColor = vec4(tone * sum * fade * uAmount * 0.55, 1.0);
         }`,
     });
     const sheet = new THREE.Mesh(geometry, material);
@@ -58,6 +59,11 @@ export function createSmoke({ full }) {
   }
   return {
     group,
+    /** `light` is where the lamp catches the smoke and `shade` the far side. */
+    tint(light, shade) {
+      uniforms.uLight.value.copy(light);
+      uniforms.uShade.value.copy(shade);
+    },
     update(time, amount) {
       group.visible = amount > 0.001;
       uniforms.uTime.value = time;

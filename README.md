@@ -9,6 +9,7 @@ clips of the bottles appear in the shop.
     npm run build    # output in dist/
 
 - `src/data/` scents, prices and the WhatsApp number; add perfume notes in `notes.js`, photographs and clips in `photos.js`
+- `src/data/themes.js` the world shown behind each perfume: its colours, scene, floating pieces and the few words under its name
 - `src/shop/`, `src/ui/` bag logic and interface
 - `src/scroll/` the four acts and the camera and light timeline
 - `src/gl/` renderer, studio lighting and 3D objects

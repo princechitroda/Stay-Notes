@@ -11,6 +11,6 @@ export const PHOTOS = [
   clip('Aqua Desire', 'aqua-desire-making', 'Aqua Desire being filled and labelled by hand'),
   photo('Coffee crush', 'coffee-crush'),
   photo('Player', 'player'),
-  photo('Musky secret', 'musky-secret'),
+  clip('Musky secret', 'musky-secret-making', 'Two bottles of Musky secret being capped by hand'),
   photo('Aqua Desire', 'aqua-desire'),
 ];

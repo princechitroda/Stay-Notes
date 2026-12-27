@@ -4,6 +4,8 @@ import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
 import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
 import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
+import { THEMES } from '../src/data/themes.js';
+import { SCENES } from '../src/gl/scenery/worlds.js';
 import { keepClear } from '../src/gl/effects/clear.js';
 import { createQuality, firstStep, ladder } from '../src/gl/quality.js';
 
@@ -73,6 +75,19 @@ test('copy arrives with its act and is gone before the scene travels', () => {
     if (act.to < 1) assert.equal(copyPresence(act.to - BLEND / 2, act, release), 0, `${act.id} has left`);
   }
   assert.equal(copyPresence(1, ACTS.at(-1), 0.99), 1);
+});
+
+test('every perfume has a world of its own', () => {
+  assert.deepEqual(Object.keys(THEMES).sort(), scents.map((s) => s.name).sort());
+  const looks = new Set();
+  for (const [name, t] of Object.entries(THEMES)) {
+    assert.ok(SCENES.includes(t.scene), `${name}: ${t.scene}`);
+    assert.ok(t.mood.length > 3 && t.mood.length <= 26, `${name}: "${t.mood}" fits under the name`);
+    for (const key of ['base', 'core', 'edge', 'spill', 'detail', 'rim', 'wash']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
+    assert.equal(!t.pieces, t.tints.length === 0, `${name} pieces and tints go together`);
+    looks.add([t.scene, t.variant, t.base, t.pieces].join());
+  }
+  assert.equal(looks.size, scents.length);
 });
 
 test('any published notes belong to real perfumes', () => {

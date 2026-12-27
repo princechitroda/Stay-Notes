@@ -8,6 +8,8 @@ import { createTravertine } from './sets/travertine.js';
 import { createBox } from './sets/box.js';
 import { createSmoke } from './effects/smoke.js';
 import { createPetals } from './effects/petals.js';
+import { createDrift } from './effects/drift.js';
+import { THEMES } from '../data/themes.js';
 import { createPost } from './post.js';
 import { disposeTree } from './dispose.js';
 import { createQuality } from './quality.js';
@@ -38,10 +40,11 @@ function images(root) {
 
 /**
  * The single persistent canvas. Throws if WebGL is unavailable; the shop works without it.
- * `titleBox` returns the Halo Flora title's rectangle, which petals must not cover, and `heroRoom` the top and
- * bottom of the space a phone's first screen has for the bottles.
+ * `titleBox` returns the Halo Flora title's rectangle, which petals must not cover, `heroRoom` the top and bottom
+ * of the space a phone's first screen has for the bottles, and `textBoxes(act)` what an act's floating pieces must
+ * leave clear.
  */
-export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }) {
+export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom, textBoxes }) {
   const quality = createQuality(() => resize());
   const { full } = quality;
   // The scene is antialiased in its own buffer, then finished onto the canvas.
@@ -134,10 +137,15 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
   const focus = { value: 0, target: 0 };
   const feet = [1, 0.5].map((radius) => ({ x: 0, z: 0, radius, presence: 0 }));
 
-  // At the plinth the rim light takes the scent's own colour.
-  const scentColor = new THREE.Color('#F1DFB4');
-  const scentTarget = scentColor.clone();
+  // The chosen perfume's theme lights every act but Halo Flora's own. Colours ease from one perfume to the next.
+  const TINTS = ['base', 'core', 'edge', 'spill', 'rim', 'wash'];
+  const themed = Object.fromEntries(TINTS.map((k) => [k, new THREE.Color()]));
+  const goal = Object.fromEntries(TINTS.map((k) => [k, new THREE.Color()]));
+  let theme = null;
+  const backdrop = new THREE.Color();
   const rim = new THREE.Color();
+  const glow = new THREE.Color();
+  const warm = new THREE.Color('#ffd9ab');
   const opening = { value: 1 }; // 0 to 1 as the first scene rises
 
   let room = null;
@@ -192,8 +200,8 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
     // On tall screens the collection keeps only the top of the frame for the bottle.
     const docked = portrait ? state.solo : 0;
     let distance = state.z * (portrait ? Math.max(1.6, 0.78 / camera.aspect) : 1) * (1 + (0.42 + 0.5 * focus.value) * docked) + (1 - opening.value) * 2.4;
-    // On phones the first act fits the bottles between the header and the controls.
-    const fit = portrait || height < 500 ? state.isHalo : 0;
+    // On phones and in short windows the first act fits the bottles between the header and the controls.
+    const fit = portrait || height < 660 ? state.isHalo : 0;
     const unit = (d) => height / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     if (fit) distance *= lerp(1, Math.max(1, (TALLEST * unit(distance)) / (0.92 * (room.bottom - room.top))), fit);
     aim.set(0, state.ty, 0);
@@ -208,6 +216,19 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
     return portrait;
   }
 
+  /** Dress the lights, air and backdrop for the act on show and the chosen perfume. */
+  function paint(dt) {
+    const settle = reducedMotion ? 1 : 1 - Math.exp(-4 * dt);
+    for (const k of TINTS) themed[k].lerp(goal[k], settle);
+    backdrop.set(state.backdrop).lerp(themed.base, state.isHalo).lerp(themed.wash, state.isCollection);
+    rim.set(state.rimColor).lerp(themed.rim, state.isHalo + state.isStone * 0.9 + state.isCollection * 0.6);
+    lights.apply(state, rim);
+    // The liquid is lit by what stands behind it, kept near white light so that its own colour stays true.
+    glow.copy(rim).lerp(warm, 0.6 * (state.isHalo + state.isStone));
+    bottles.light(backdrop, glow, state.glow * lerp(0.35, 1, opening.value));
+    set.smoke?.tint(themed.rim, themed.edge);
+  }
+
   const compile = (object) => {
     renderer.setRenderTarget(post.target);
     const done = renderer.compileAsync(object, camera, scene);
@@ -215,17 +236,35 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
     return done;
   };
 
+  const drift = createDrift({ full, compile });
+  scene.add(drift.group);
+  let ready = false; // the pieces join once the opening has played
+
   return {
     opening,
+    /** Build what a perfume needs before it is chosen, so that stepping to it is instant. */
+    async anticipate(scents) {
+      for (const { name } of scents) {
+        await idle();
+        if (disposed) return;
+        await Promise.all([scenery.prepare(renderer, THEMES[name]), THEMES[name].pieces && drift.make(THEMES[name].pieces)]);
+      }
+    },
     setScent(scent) {
       bottles.setScent(scent);
-      scentTarget.set(scent.liquid);
+      const first = !theme;
+      theme = THEMES[scent.name];
+      for (const k of TINTS) {
+        goal[k].set(theme[k]);
+        if (first) themed[k].copy(goal[k]);
+      }
+      scenery.setTheme(theme);
+      drift.set(theme);
     },
     /** Make the first act ready to show. Its shaders are built side by side, off the main thread where possible. */
     async prepare(tell) {
       frame();
-      scenery.compile(renderer, 'halo');
-      const shaders = Promise.all([compile(scene), post.compile(renderer)]);
+      const shaders = Promise.all([scenery.prepare(renderer, theme), compile(scene), post.compile(renderer)]);
       tell(0.3);
       // The labels are repainted whenever the fonts arrive, so a slow font never holds the page back.
       await Promise.all([shaders, Promise.race([bottles.ready, pause(1500)])]);
@@ -236,6 +275,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
     },
     /** Make the remaining acts, one at a time, while the first is on screen. */
     async finish() {
+      ready = true;
       for (const act of ['stone', 'flora', 'collection']) {
         await idle();
         if (disposed) return;
@@ -266,11 +306,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
       pointer.y += (pointer.ty - pointer.y) * damp;
 
       scene.environmentIntensity = state.env;
-      const settle = reducedMotion ? 1 : 1 - Math.exp(-4 * dt);
-      scentColor.lerp(scentTarget, settle);
-      rim.set(state.rimColor).lerp(scentColor, state.solo * 0.6);
-      lights.apply(state, rim);
-      bottles.light(state.backdrop, rim, state.glow * lerp(0.35, 1, opening.value));
+      paint(reducedMotion ? 1 : dt);
       bottles.step(reducedMotion ? 1 : dt);
       arrange(time, dt);
       const portrait = frame();
@@ -284,7 +320,15 @@ export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }
         pointer: pointer.px,
       });
 
-      scenery.render(renderer, camera, { state, time, pointer, accent: rim, dawn: opening.value });
+      const stand = ready ? Math.max(state.isHalo, state.isCollection) : 0;
+      drift.update({
+        time, dt: reducedMotion ? 1 : dt, camera, width, height, portrait,
+        presence: stand > 0.5 ? smootherstep(stand, 0.5, 1) : 0,
+        clear: stand > 0.5 ? textBoxes(state.isHalo > 0.5 ? 'halo' : 'collection') : [],
+        beside: state.isCollection > 0.5,
+      });
+
+      scenery.render(renderer, camera, { state, backdrop, time, dt: reducedMotion ? 1 : dt, pointer, air: themed.spill, dawn: opening.value });
       floor.render(renderer, scene, camera, aim, state, feet, quality.detail || turnOf++ % 2 === 0);
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);

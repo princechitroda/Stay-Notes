@@ -1,4 +1,5 @@
 import { scents, searchScents, findScent, SIZES, DEFAULT_SCENT } from '../data/catalog.js';
+import { THEMES } from '../data/themes.js';
 import { NOTES, NOTE_KEYS } from '../data/notes.js';
 import { PHOTOS, PHOTO_SIZE } from '../data/photos.js';
 
@@ -14,6 +15,7 @@ export function createShop({ bag, onScent, onSize, onBag, scroll }) {
   function select(scent) {
     current = scent;
     $('scent-name').textContent = scent.name;
+    $('scent-mood').textContent = THEMES[scent.name].mood;
     for (const s of SIZES) {
       const button = document.querySelector(`[data-hero-add="${s}"]`);
       clearTimeout(button.timer);
@@ -77,7 +79,7 @@ export function createShop({ bag, onScent, onSize, onBag, scroll }) {
       if (p !== price) html += `<h3 class="micro tier">₹${p} · ${size}</h3>`;
       price = p;
       html += `<div class="row" data-scent="${s.name}"${s === current ? ' data-active' : ''}>
-        <button class="row__name" data-pick>${s.name}</button>
+        <button class="row__name" data-pick>${s.name}<small>${THEMES[s.name].mood}</small></button>
         <span class="row__price">₹${p}</span>
         <span class="row__buy"></span>${notesOf(s.name)}</div>`;
     }

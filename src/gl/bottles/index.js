@@ -103,7 +103,7 @@ export function createBottles({ full }) {
     step: (dt) => all.forEach((b) => b.step(dt)),
     /** What the liquid sees behind it. */
     light(backdrop, glowColor, glow) {
-      surroundings.uBackdrop.value.set(backdrop);
+      surroundings.uBackdrop.value.copy(backdrop);
       surroundings.uGlow.value.copy(glowColor).multiplyScalar(glow);
     },
   };
