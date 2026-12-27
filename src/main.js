@@ -37,6 +37,7 @@ document.querySelectorAll('.pane .quote, #manifesto').forEach(splitWords);
 
 let selected = findScent(DEFAULT_SCENT);
 let act = null;
+let settled = 0;
 
 /** False once the shop completely covers the canvas, which then need not be drawn. Its top corners are rounded. */
 const sheet = $('.shop');
@@ -48,10 +49,6 @@ const heroRoom = () => ({
   top: $('.head').getBoundingClientRect().bottom,
   bottom: $(narrow.matches ? '.pane--hero h1' : '.hero__buy').offsetTop,
 });
-
-/** What floating pieces must leave clear: the first screen's copy and controls. */
-const textAreas = ['.head', '.pane--hero h1 span:first-child', '.pane--hero h1 span:last-child', '.hero__buy'].map($);
-const textBoxes = () => textAreas.map((el) => el.getBoundingClientRect());
 
 /** The perfumes one step either side of the chosen one. */
 const neighbours = () => [1, -1].map((by) => scents[(scents.indexOf(selected) + by + scents.length) % scents.length]);
@@ -84,7 +81,9 @@ const shop = createShop({
   onScent: (scent) => {
     selected = scent;
     stage?.setScent(scent);
-    if (act === 'halo') stage?.anticipate(neighbours());
+    // Only once the visitor pauses: in quick steps every perfume passed would queue ahead of the one wanted.
+    clearTimeout(settled);
+    settled = setTimeout(() => act === 'halo' && stage?.anticipate(neighbours()), 500);
   },
   onDialog: cursor.raise,
 });
@@ -107,7 +106,7 @@ async function prepare(loader) {
   try {
     const { createStage } = await import('./gl/stage.js');
     loader.to(40);
-    made = createStage(canvas, timeline.state, { reducedMotion, heroRoom, textBoxes });
+    made = createStage(canvas, timeline.state, { reducedMotion, heroRoom });
     timeline.seek(0);
     made.setScent(selected);
     await made.prepare((f) => loader.to(40 + f * 58));
@@ -135,7 +134,7 @@ async function open() {
   flat = !stage;
   loader.finish();
   scroll.resume();
-  // The sun rises and the headline arrives as the counter clears.
+  // The set lights up and the headline arrives as the counter clears.
   const still = reducedMotion ? 0 : 1;
   if (stage && still) gsap.fromTo(stage.opening, { value: 0 }, { value: 1, duration: 2.6, ease: 'power3.out' });
   gsap.to(root, { '--open': 1, duration: 0.9 * still, delay: 0.1 * still, ease: 'power2.out' });

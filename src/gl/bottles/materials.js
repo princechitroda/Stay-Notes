@@ -43,11 +43,13 @@ export function perfume({ radius, tube, shared }) {
   return extend(material, {
     key: 'perfume',
     uniforms: { ...shared, uRadius: { value: radius }, uTube: { value: tube } },
-    vertexPars: 'varying vec3 vEye; varying vec3 vNorm;',
-    vertex: 'vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vNorm = normal;',
+    vertexPars: 'varying vec3 vEye; varying vec3 vNorm; varying vec4 vSeen;',
+    vertex: 'vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vNorm = normal; vSeen = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
     pars: /* glsl */ `
       uniform mat4 modelMatrix;
-      uniform vec3 uBackdrop, uGlow, uAbsorb;
+      uniform sampler2D uBehind;
+      uniform vec3 uGlow, uAbsorb;
+      varying vec4 vSeen;
       uniform float uRadius, uTube;
       varying vec3 vEye, vNorm;
       ${STUDIO}
@@ -70,7 +72,9 @@ export function perfume({ radius, tube, shared }) {
 
         vec3 behind = normalize(mat3(modelMatrix) * outRay);
         float straight = dot(outRay, normalize(vec3(-vEye.x, 0.0, -vEye.z)));
-        vec3 light = uBackdrop * (0.55 + 0.45 * escapes)
+        // The set behind, turned about by the liquid as a round lens would.
+        vec2 seen = vSeen.xy / vSeen.w * 0.5 + 0.5 - behind.xy * vec2(-0.09, 0.05);
+        vec3 light = texture2D(uBehind, seen).rgb * (0.55 + 0.45 * escapes)
           + uGlow * (smoothstep(0.35, 1.0, straight) + 0.12)
           + studioLight(behind, 0.25) * 0.22;
         vec3 dye = exp(-uAbsorb * run / (2.0 * uRadius));
@@ -88,9 +92,6 @@ export function perfume({ radius, tube, shared }) {
     },
   });
 }
-
-export const ghostGlass = () =>
-  new THREE.MeshStandardMaterial({ color: '#FFE3BF', roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false });
 
 export const obsidian = () =>
   new THREE.MeshPhysicalMaterial({ color: '#040303', roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03 });

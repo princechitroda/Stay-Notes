@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { NOISE } from '../lib/glsl.js';
 
 /**
- * Incense rising from the rock. Each strand follows a helix round the bottle: the part passing in front is
+ * Incense rising from the stone. Each strand follows a helix round the bottle: the part passing in front is
  * drawn on a near sheet and the part behind on a far one, so the smoke truly wraps the glass.
  */
 export function createSmoke({ full }) {
@@ -12,7 +12,7 @@ export function createSmoke({ full }) {
   for (const side of [-1, 1]) {
     const material = new THREE.ShaderMaterial({
       uniforms: { ...uniforms, uSide: { value: side } },
-      defines: { FBM_OCTAVES: 1, STRANDS: full ? 4 : 2 },
+      defines: { FBM_OCTAVES: 1, STRANDS: 2 },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -33,14 +33,14 @@ export function createSmoke({ full }) {
             if (front <= 0.0) continue;
             float drift = vnoise(vec3(y * 0.75 - uTime * 0.28, k * 7.0, uTime * 0.05)) - 0.5;
             float x = (1.42 + 0.5 * loose) * sin(angle) + drift * 1.5 * loose;
-            float width = mix(0.09, 0.8, loose);
+            float width = mix(0.16, 1.15, loose);
             float s = (vPos.x - x) / width;
             if (abs(s) > 2.2) continue;
             // Noise laid along the flow, keeping only its creases: they read as long, folding threads.
             vec3 q = vec3(s * 0.8 + k * 9.0, y * 0.30 - uTime * 0.13, uTime * 0.04 + k);
             q.x += 1.1 * (vnoise(vec3(s * 0.5 + k, y * 0.62 - uTime * 0.2, 4.0)) - 0.5);
             float n = 0.7 * vnoise(q * 2.1) + 0.3 * vnoise(q * 4.4 + 9.0);
-            float thread = 0.2 + 0.95 * pow(1.0 - abs(2.0 * n - 1.0), 5.0);
+            float thread = 0.3 + 0.7 * pow(1.0 - abs(2.0 * n - 1.0), 3.0);
             sum += exp(-s * s * 1.3) * thread * front * mix(1.0, 0.55, loose);
           }
           float fade = smoothstep(-0.2, 0.7, y) * (1.0 - smoothstep(4.6, 7.6, y));
@@ -49,7 +49,8 @@ export function createSmoke({ full }) {
           fade *= 1.0 - 0.6 * step(0.0, uSide) * smoothstep(0.85, 0.5, abs(vPos.x)) * smoothstep(3.3, 3.8, y) * smoothstep(5.5, 5.0, y);
           // Brightest where the lamp from the top left catches it.
           vec3 tone = mix(uShade, uLight, saturate(0.5 - vPos.x * 0.22));
-          gl_FragColor = vec4(tone * sum * fade * uAmount * 0.55, 1.0);
+          tone = mix(vec3(dot(tone, vec3(0.3333))), tone, 0.4); // smoke is grey: it only borrows a little colour
+          gl_FragColor = vec4(tone * sum * fade * uAmount * 0.26, 1.0);
         }`,
     });
     const sheet = new THREE.Mesh(geometry, material);
