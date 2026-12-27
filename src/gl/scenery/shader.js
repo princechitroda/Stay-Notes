@@ -111,17 +111,8 @@ vec3 flora(vec2 p) {
   return col + prism(p) * vec3(0.15, 0.13, 0.15);
 }
 `,
-  ritual: /* glsl */ `
-// ---- Act 4: an espresso studio sweep
-vec3 ritual(vec2 p) {
-  vec2 to = (p - uSubject - vec2(0.0, 0.06)) * vec2(0.8, 1.0);
-  float pool = exp(-dot(to, to) * 3.4);
-  float air = fbm(vec3(p * 1.6, uTime * 0.03));
-  return uBase * 0.55 + (vec3(0.022, 0.012, 0.007) + uAccent * 0.085) * pool * (0.8 + 0.4 * air);
-}
-`,
   collection: /* glsl */ `
-// ---- Act 5: afternoon light through leaves
+// ---- Act 4: afternoon light through leaves
 float frond(vec2 p, float soft) {
   p.y += p.x * p.x * 0.3;
   float y = abs(p.y);
@@ -154,7 +145,7 @@ vec3 sun(vec2 p) {
 `,
 };
 
-const CALL = { halo: 'halo', stone: 'stone', flora: 'flora', ritual: 'ritual', collection: 'sun' };
+const CALL = { halo: 'halo', stone: 'stone', flora: 'flora', collection: 'sun' };
 
 /** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
 export const sceneryFragment = (act) => /* glsl */ `${COMMON}${ACT[act]}

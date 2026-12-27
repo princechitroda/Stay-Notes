@@ -1,15 +1,16 @@
 # stay notes
 
-The Stay Note fragrance site: a scroll-driven WebGL story and shop. All visuals are made in code.
+The Stay Note fragrance site: a scroll-driven WebGL story and shop. The 3D is made entirely in code; photographs and
+clips of the bottles appear in the shop.
 
     npm install
     npm run dev      # local preview
     npm test         # catalogue, prices, bag and order link
     npm run build    # output in dist/
 
-- `src/data/` scents, prices and the WhatsApp number; add perfume notes in `notes.js`
+- `src/data/` scents, prices and the WhatsApp number; add perfume notes in `notes.js`, photographs and clips in `photos.js`
 - `src/shop/`, `src/ui/` bag logic and interface
-- `src/scroll/` the five acts and the camera and light timeline
+- `src/scroll/` the four acts and the camera and light timeline
 - `src/gl/` renderer, studio lighting and 3D objects
 
 ## Publishing

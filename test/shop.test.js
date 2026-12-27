@@ -44,7 +44,7 @@ test('order goes to the Stay Note number with the original wording', () => {
 });
 
 test('story progress meets every act boundary and stays in range', () => {
-  const tops = [0, 100, 300, 600, 1000];
+  const tops = [0, 100, 300, 600];
   tops.forEach((t, i) => assert.equal(storyProgress(t, tops, 2000), ACTS[i].from));
   assert.equal(storyProgress(2000, tops, 2000), 1);
   assert.equal(storyProgress(-50, tops, 2000), 0);
@@ -72,7 +72,7 @@ test('copy arrives with its act and is gone before the scene travels', () => {
     if (act.from) assert.equal(copyPresence(act.from - BLEND / 2, act, release), 0, `${act.id} waits for the scene`);
     if (act.to < 1) assert.equal(copyPresence(act.to - BLEND / 2, act, release), 0, `${act.id} has left`);
   }
-  assert.equal(copyPresence(1, ACTS[4], 0.99), 1);
+  assert.equal(copyPresence(1, ACTS.at(-1), 0.99), 1);
 });
 
 test('any published notes belong to real perfumes', () => {

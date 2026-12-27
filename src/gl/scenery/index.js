@@ -17,7 +17,7 @@ export function createScenery({ full }) {
     uOrb: { value: new THREE.Vector3() }, uSubject: { value: new THREE.Vector2() }, uPointer: { value: new THREE.Vector2() },
     uAccent: { value: new THREE.Color() }, uDawn: { value: 1 },
   };
-  const ACTS = { halo: 'isHalo', stone: 'isStone', flora: 'isFlora', ritual: 'isRitual', collection: 'isCollection' };
+  const ACTS = { halo: 'isHalo', stone: 'isStone', flora: 'isFlora', collection: 'isCollection' };
   const passes = Object.entries(ACTS).map(([act, weight]) => ({
     act,
     weight,

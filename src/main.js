@@ -16,6 +16,7 @@ import gsap from 'gsap';
 import { DEFAULT_SCENT, findScent } from './data/catalog.js';
 import { createBag } from './shop/bag.js';
 import { createShop } from './ui/shop.js';
+import { createClips } from './ui/clips.js';
 import { createLoader } from './ui/loader.js';
 import { createCursor } from './ui/cursor.js';
 import { splitWords } from './ui/words.js';
@@ -99,9 +100,10 @@ const shop = createShop({
     dress();
   },
   onSize: (size) => stage?.setSize(size),
-  onNote: (note) => stage?.setNote(note),
   onBag: cursor.raise,
 });
+
+const clips = createClips($('#photos'), { reducedMotion });
 
 const reveal = new IntersectionObserver(
   ([entry]) => {
@@ -125,7 +127,6 @@ async function prepare(loader) {
     await made.prepare((f) => loader.to(40 + f * 58));
     stage = made;
     stage.setSize($('[data-size-pick][aria-pressed="true"]').dataset.sizePick);
-    stage.setNote($('[data-note][aria-pressed="true"]').dataset.note);
     dress();
     document.body.style.backgroundColor = '';
     // The other acts are made once the opening has played, or at once if the visitor is already on the move.
@@ -157,6 +158,7 @@ open();
 
 import.meta.hot?.dispose(() => {
   reveal.disconnect();
+  clips.dispose();
   shop.dispose();
   cursor.dispose();
   scroll.dispose();
