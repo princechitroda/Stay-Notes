@@ -1,6 +1,7 @@
 import { NOISE } from '../lib/glsl.js';
+import { worldSource } from './worlds.js';
 
-// One backdrop per act. Colours are chosen as they should appear on screen; unmap() then cancels the
+// One backdrop per act; the first act has one per kind of perfume name, in worlds.js. Colours are chosen as they should appear on screen; unmap() then cancels the
 // renderer's Neutral tone mapping, so the page and the canvas agree on every flat colour.
 const COMMON = /* glsl */ `
 varying vec2 vUv;
@@ -10,7 +11,7 @@ uniform float uWeight;   // how much of this act is showing
 uniform vec3 uOrb;      // centre and radius, in units of screen height
 uniform vec2 uSubject;  // middle of the bottle, same units
 uniform vec2 uPointer;
-uniform vec3 uAccent;    // rim light colour, tinted by the chosen note
+uniform vec3 uAir;       // light caught by the air, from the perfume's theme
 uniform float uDawn;     // 0 before sunrise, 1 once the opening has played
 ${NOISE}
 
@@ -32,25 +33,12 @@ vec3 unmap(vec3 c) {
 `;
 
 const ACT = {
-  halo: /* glsl */ `
-// ---- Act 1: a low sun of amber light behind the bottles
-vec3 halo(vec2 p) {
-  float haze = fbm(vec3(p * 2.4, uTime * 0.05));
-  float d = length(p - uOrb.xy) / uOrb.z + (haze - 0.5) * 0.035;
-  vec3 disc = mix(vec3(0.97, 0.60, 0.27), vec3(0.72, 0.25, 0.055), smoothstep(0.1, 1.0, d));
-  disc *= 0.86 + 0.28 * haze;
-  disc *= mix(0.12, 1.0, uDawn);
-  float spill = uDawn * exp(-max(d - 0.96, 0.0) * 2.7);
-  vec3 col = uBase + vec3(0.30, 0.088, 0.016) * spill * (0.75 + 0.5 * haze);
-  return mix(col, disc, 1.0 - smoothstep(0.94, 1.045, d));
-}
-`,
   stone: /* glsl */ `
 // ---- Act 2: backlight through smoke-dark air, and a shaft of light from the top left
 vec3 stone(vec2 p) {
   float air = fbm(vec3(p * vec2(2.6, 1.8) + vec2(uTime * 0.02, -uTime * 0.035), uTime * 0.03));
   vec2 to = p - uSubject;
-  vec3 col = uBase + vec3(0.36, 0.125, 0.026) * exp(-dot(to, to) * 7.0) * (0.55 + 0.8 * air);
+  vec3 col = uBase + uAir * 1.15 * exp(-dot(to, to) * 7.0) * (0.55 + 0.8 * air);
   vec2 lamp = vec2(uSubject.x - 0.95, 1.22);
   vec2 aim = normalize(uSubject - vec2(0.0, 0.12) - lamp);
   vec2 rel = p - lamp;
@@ -58,7 +46,7 @@ vec3 stone(vec2 p) {
   float across = abs(dot(rel, vec2(-aim.y, aim.x)));
   float cone = 0.035 + along * 0.17;
   float shaft = exp(-pow(across / cone, 2.0) * 1.7) * smoothstep(0.0, 0.25, along) * exp(-along * 0.75);
-  return col + vec3(0.24, 0.125, 0.05) * shaft * (0.45 + 1.1 * air);
+  return col + mix(uAir, vec3(dot(uAir, vec3(0.3333))), 0.3) * 0.8 * shaft * (0.45 + 1.1 * air);
 }
 `,
   flora: /* glsl */ `
@@ -111,17 +99,8 @@ vec3 flora(vec2 p) {
   return col + prism(p) * vec3(0.15, 0.13, 0.15);
 }
 `,
-  ritual: /* glsl */ `
-// ---- Act 4: an espresso studio sweep
-vec3 ritual(vec2 p) {
-  vec2 to = (p - uSubject - vec2(0.0, 0.06)) * vec2(0.8, 1.0);
-  float pool = exp(-dot(to, to) * 3.4);
-  float air = fbm(vec3(p * 1.6, uTime * 0.03));
-  return uBase * 0.55 + (vec3(0.022, 0.012, 0.007) + uAccent * 0.085) * pool * (0.8 + 0.4 * air);
-}
-`,
   collection: /* glsl */ `
-// ---- Act 5: afternoon light through leaves
+// ---- Act 4: afternoon light through leaves
 float frond(vec2 p, float soft) {
   p.y += p.x * p.x * 0.3;
   float y = abs(p.y);
@@ -154,15 +133,18 @@ vec3 sun(vec2 p) {
 `,
 };
 
-const CALL = { halo: 'halo', stone: 'stone', flora: 'flora', ritual: 'ritual', collection: 'sun' };
+const CALL = { stone: 'stone', flora: 'flora', collection: 'sun' };
 
-/** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
-export const sceneryFragment = (act) => /* glsl */ `${COMMON}${ACT[act]}
+const finish = (code, call) => /* glsl */ `${COMMON}${code}
 void main() {
   vec2 p = vec2(vUv.x * uAspect, vUv.y);
-  vec3 col = ${CALL[act]}(p);
+  vec3 col = ${call}(p);
   // Dither in proportion to brightness: enough to break up bands, too little to speckle the darks.
   col *= 1.0 + (hash13(vec3(gl_FragCoord.xy, 1.0)) - 0.5) * 0.025;
   gl_FragColor = vec4(unmap(col), 1.0) * uWeight;
 }
 `;
+/** The backdrop of one act. Acts are separate shaders, so the first can show before the others are built. */
+export const sceneryFragment = (act) => finish(ACT[act], CALL[act]);
+/** The first act's backdrop for one kind of perfume name. */
+export const worldFragment = (scene) => finish(worldSource(scene), 'world');

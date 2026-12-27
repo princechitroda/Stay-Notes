@@ -1,21 +1,21 @@
 import { scents, searchScents, findScent, SIZES, DEFAULT_SCENT } from '../data/catalog.js';
+import { THEMES } from '../data/themes.js';
 import { NOTES, NOTE_KEYS } from '../data/notes.js';
 import { PHOTOS, PHOTO_SIZE } from '../data/photos.js';
 
 const $ = (id) => document.getElementById(id);
 
-/** Scent switcher, note selector, collection and bag drawer. */
-export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
+/** Scent switcher, collection, photographs and bag drawer. */
+export function createShop({ bag, onScent, onSize, onBag, scroll }) {
   const events = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
   let current = findScent(DEFAULT_SCENT);
   let size = SIZES[0];
-  let note = NOTE_KEYS[0];
 
   function select(scent) {
     current = scent;
     $('scent-name').textContent = scent.name;
-    drawNote();
+    $('scent-mood').textContent = THEMES[scent.name].mood;
     for (const s of SIZES) {
       const button = document.querySelector(`[data-hero-add="${s}"]`);
       clearTimeout(button.timer);
@@ -27,14 +27,6 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
       row.toggleAttribute('data-active', row.dataset.scent === scent.name);
     }
     onScent(scent);
-  }
-
-  // The selector appears only for perfumes whose notes have been added.
-  function drawNote() {
-    const notes = NOTES[current.name];
-    $('notes').hidden = !notes;
-    $('note-text').hidden = !notes;
-    $('note-text').textContent = notes?.[note] ?? '';
   }
 
   const announce = (name, bottle) => {
@@ -75,6 +67,10 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
     }
   }
 
+  /** Shown under a perfume once its notes have been added. */
+  const notesOf = (name) =>
+    NOTES[name] ? `<p class="row__notes">${NOTE_KEYS.map((key) => `<b>${key}</b> ${NOTES[name][key]}`).join(' · ')}</p>` : '';
+
   function drawCollection() {
     let price = 0;
     let html = '';
@@ -83,19 +79,22 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
       if (p !== price) html += `<h3 class="micro tier">₹${p} · ${size}</h3>`;
       price = p;
       html += `<div class="row" data-scent="${s.name}"${s === current ? ' data-active' : ''}>
-        <button class="row__name" data-pick>${s.name}</button>
+        <button class="row__name" data-pick>${s.name}<small>${THEMES[s.name].mood}</small></button>
         <span class="row__price">₹${p}</span>
-        <span class="row__buy"></span></div>`;
+        <span class="row__buy"></span>${notesOf(s.name)}</div>`;
     }
     $('list').innerHTML = html || '<p class="empty">No perfume by that name. Clear the search to see all.</p>';
     drawControls();
   }
 
   function drawPhotos() {
-    $('photos').innerHTML = PHOTOS.map(({ name, small, large }) => {
+    $('photos').innerHTML = PHOTOS.map(({ name, about, small, large, video, poster }) => {
       const price = `₹${findScent(name).prices[PHOTO_SIZE]}`;
+      const picture = video
+        ? `<video src="${video}" poster="${poster}" width="480" height="768" muted loop playsinline preload="none" aria-label="${about}"></video><button class="clip" data-clip></button>`
+        : `<img src="${small}" srcset="${small} 480w, ${large} 840w" sizes="(max-width: 759px) 45vw, 25vw" width="480" height="768" loading="lazy" decoding="async" alt="${name}, ${PHOTO_SIZE} bottle">`;
       return `<figure data-scent="${name}">
-        <img src="${small}" srcset="${small} 480w, ${large} 840w" sizes="(max-width: 759px) 45vw, 25vw" width="480" height="768" loading="lazy" decoding="async" alt="${name}, ${PHOTO_SIZE} bottle">
+        <div class="real__frame">${picture}</div>
         <figcaption>${name}</figcaption>
         <button class="btn" data-photo-add aria-label="Add ${name}, ${PHOTO_SIZE}, ${price}, to bag">Add ${PHOTO_SIZE} · ${price}</button></figure>`;
     }).join('');
@@ -122,24 +121,29 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   const step = (by) => select(scents[(scents.indexOf(current) + by + scents.length) % scents.length]);
   on($('scent-prev'), 'click', () => step(-1));
   on($('scent-next'), 'click', () => step(1));
+  // On a touch screen the first act can also be swiped. The outermost strip belongs to the browser's own gesture.
+  let from = null;
+  const hero = document.querySelector('.pane--hero');
+  on(hero, 'touchstart', (e) => {
+    const { clientX: x, clientY: y } = e.touches[0];
+    from = e.touches.length === 1 && x > 24 && x < innerWidth - 24 ? { x, y } : null;
+  });
+  on(hero, 'touchend', (e) => {
+    if (!from) return;
+    const dx = e.changedTouches[0].clientX - from.x;
+    const dy = e.changedTouches[0].clientY - from.y;
+    from = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 1.8 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  });
   for (const b of document.querySelectorAll('[data-hero-add]')) {
     on(b, 'click', () => addFrom(b, current.name, b.dataset.heroAdd));
   }
   on($('photos'), 'click', (e) => {
     const { scent } = e.target.closest('[data-scent]')?.dataset ?? {};
-    if (!scent) return;
+    if (!scent || e.target.closest('[data-clip]')) return;
     if (e.target.matches('[data-photo-add]')) addFrom(e.target, scent, PHOTO_SIZE);
     select(findScent(scent));
   });
-  for (const b of document.querySelectorAll('[data-note]')) {
-    on(b, 'click', () => {
-      note = b.dataset.note;
-      for (const x of document.querySelectorAll('[data-note]')) x.setAttribute('aria-pressed', x === b);
-      drawNote();
-      onNote(note);
-    });
-  }
-
   on($('search'), 'input', drawCollection);
   for (const b of document.querySelectorAll('[data-size-pick]')) {
     on(b, 'click', () => {

@@ -10,7 +10,7 @@ const SHAPES = [
 ];
 
 /** A rose petal: narrow claw, broad notched lip, cupped across its width and curled back at the edge. */
-function petalGeometry({ cup, curl, twist, notch }) {
+export function petalGeometry({ cup, curl, twist, notch }) {
   const rings = 12;
   const spokes = 44;
   const positions = [0, 0, 0];
@@ -48,8 +48,8 @@ const PLACES = [
 ];
 const TINTS = ['#EDB4B5', '#F3C9C6', '#E3A0A5', '#F6D6D1'];
 
-export function createPetals() {
-  const material = extend(
+/** Thin enough that light behind a petal glows through it. */
+export const petalSkin = () => extend(
     new THREE.MeshPhysicalMaterial({
       side: THREE.DoubleSide, roughness: 0.62, sheen: 1, sheenRoughness: 0.45, sheenColor: '#FFD9D4', specularIntensity: 0.35,
     }),
@@ -73,6 +73,9 @@ export function createPetals() {
       },
     },
   );
+
+export function createPetals() {
+  const material = petalSkin();
   const group = new THREE.Group();
   const perShape = PLACES.length / SHAPES.length;
   const meshes = SHAPES.map((shape) => {

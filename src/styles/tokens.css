@@ -8,6 +8,7 @@
   --blush: #e8b8b8;
   --sand: #efe7dc;
   --ink: #181412;
+  --wash: #efe7dc; /* the shop's backdrop, set to suit the chosen perfume */
 
   --serif: 'Cormorant Garamond', Georgia, serif;
   --sans: 'Montserrat', system-ui, sans-serif;

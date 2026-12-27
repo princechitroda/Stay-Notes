@@ -13,9 +13,11 @@ import 'lenis/dist/lenis.css';
 import './styles/tokens.css';
 import './styles/site.css';
 import gsap from 'gsap';
-import { DEFAULT_SCENT, findScent } from './data/catalog.js';
+import { DEFAULT_SCENT, findScent, scents } from './data/catalog.js';
+import { THEMES } from './data/themes.js';
 import { createBag } from './shop/bag.js';
 import { createShop } from './ui/shop.js';
+import { createClips } from './ui/clips.js';
 import { createLoader } from './ui/loader.js';
 import { createCursor } from './ui/cursor.js';
 import { splitWords } from './ui/words.js';
@@ -56,27 +58,26 @@ let selected = findScent(DEFAULT_SCENT);
 let act = null;
 const dress = () => stage?.setScent(act === 'flora' ? findScent('Halo Flora') : selected);
 
-/**
- * On phones the stage stays pinned to the top of the screen while the collection scrolls beneath it, until the
- * closing section pushes it away. Returns false when the canvas is completely covered and need not be drawn.
- */
+/** False while the page completely covers the canvas, which then need not be drawn. */
 const list = $('.shop__list');
 const about = $('.about');
-const tools = $('.tools');
 const narrow = matchMedia('(max-width: 759px)');
-function dock() {
-  const end = about.getBoundingClientRect().top;
-  if (!stage || !narrow.matches) {
-    canvas.style.clipPath = canvas.style.zIndex = '';
-    return end + innerHeight * 0.45 > 0;
-  }
-  const line = parseFloat(getComputedStyle(tools).top);
-  const docked = list.getBoundingClientRect().top <= line + 1;
-  const cut = Math.max(0, Math.min(line, end));
-  canvas.style.zIndex = docked ? 2 : '';
-  canvas.style.clipPath = docked ? `inset(0 0 ${canvas.clientHeight - cut}px 0)` : '';
-  return cut > 0;
-}
+const uncovered = () =>
+  narrow.matches ? list.getBoundingClientRect().top > 0 : about.getBoundingClientRect().top + innerHeight * 0.45 > 0;
+
+/** The part of a small first screen, top to bottom, that the header and the controls leave to the bottles. */
+const heroRoom = () => ({
+  top: $('.head').getBoundingClientRect().bottom,
+  bottom: $(narrow.matches ? '.pane--hero h1' : '.hero__buy').offsetTop,
+});
+
+/** What floating pieces must leave clear: the copy and controls of the act on show. */
+const TEXT = { halo: ['.head', '.pane--hero h1 span:first-child', '.pane--hero h1 span:last-child', '.hero__buy'], collection: ['.head', '.shop__list'] };
+const textAreas = Object.fromEntries(Object.entries(TEXT).map(([id, list]) => [id, list.map($)]));
+const textBoxes = (id) => textAreas[id].map((el) => el.getBoundingClientRect());
+
+/** The perfumes one step either side of the chosen one. */
+const neighbours = () => [1, -1].map((by) => scents[(scents.indexOf(selected) + by + scents.length) % scents.length]);
 
 const scroll = createScroll({
   reducedMotion,
@@ -90,10 +91,10 @@ const scroll = createScroll({
     dress();
   },
   onTick: (time, dt) => {
-    const visible = dock();
+    const visible = uncovered();
     if (flat) {
       timeline.seek(progress); // the stage may still be warming up behind the page
-      document.body.style.backgroundColor = timeline.state.backdrop;
+      document.body.style.backgroundColor = act === 'halo' ? THEMES[selected.name].base : timeline.state.backdrop;
     }
     if (stage && visible) stage.render(time, dt, progress);
   },
@@ -105,12 +106,15 @@ const shop = createShop({
   scroll,
   onScent: (scent) => {
     selected = scent;
+    root.style.setProperty('--wash', THEMES[scent.name].wash);
     dress();
+    if (act === 'halo') stage?.anticipate(neighbours());
   },
   onSize: (size) => stage?.setSize(size),
-  onNote: (note) => stage?.setNote(note),
   onBag: cursor.raise,
 });
+
+const clips = createClips($('#photos'), { reducedMotion });
 
 const reveal = new IntersectionObserver(
   ([entry]) => {
@@ -128,17 +132,16 @@ async function prepare(loader) {
   try {
     const { createStage } = await import('./gl/stage.js');
     loader.to(40);
-    made = createStage(canvas, timeline.state, { reducedMotion, titleBox });
+    made = createStage(canvas, timeline.state, { reducedMotion, titleBox, heroRoom, textBoxes });
     timeline.seek(0);
     made.setScent(selected);
     await made.prepare((f) => loader.to(40 + f * 58));
     stage = made;
     stage.setSize($('[data-size-pick][aria-pressed="true"]').dataset.sizePick);
-    stage.setNote($('[data-note][aria-pressed="true"]').dataset.note);
     dress();
     document.body.style.backgroundColor = '';
     // The other acts are made once the opening has played, or at once if the visitor is already on the move.
-    setTimeout(() => stage.finish(), 1200);
+    setTimeout(() => stage.finish().then(() => stage.anticipate(neighbours())), 1200);
   } catch (error) {
     console.warn('3D stage unavailable', error);
     made?.dispose();
@@ -166,6 +169,7 @@ open();
 
 import.meta.hot?.dispose(() => {
   reveal.disconnect();
+  clips.dispose();
   shop.dispose();
   cursor.dispose();
   scroll.dispose();

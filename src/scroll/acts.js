@@ -4,8 +4,7 @@ export const ACTS = [
   { id: 'halo', from: 0, to: 0.2, tone: 'dark' },
   { id: 'stone', from: 0.2, to: 0.4, tone: 'dark' },
   { id: 'flora', from: 0.4, to: 0.6, tone: 'light' },
-  { id: 'ritual', from: 0.6, to: 0.76, tone: 'dark' },
-  { id: 'collection', from: 0.76, to: 1, tone: 'light' },
+  { id: 'collection', from: 0.6, to: 1, tone: 'light' },
 ];
 
 // The last stretch of each act, spent travelling to the next, so a new act arrives already composed.
