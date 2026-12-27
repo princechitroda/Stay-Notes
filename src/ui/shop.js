@@ -122,6 +122,20 @@ export function createShop({ bag, onScent, onSize, onNote, onBag, scroll }) {
   const step = (by) => select(scents[(scents.indexOf(current) + by + scents.length) % scents.length]);
   on($('scent-prev'), 'click', () => step(-1));
   on($('scent-next'), 'click', () => step(1));
+  // On a touch screen the first act can also be swiped. The outermost strip belongs to the browser's own gesture.
+  let from = null;
+  const hero = document.querySelector('.pane--hero');
+  on(hero, 'touchstart', (e) => {
+    const { clientX: x, clientY: y } = e.touches[0];
+    from = e.touches.length === 1 && x > 24 && x < innerWidth - 24 ? { x, y } : null;
+  });
+  on(hero, 'touchend', (e) => {
+    if (!from) return;
+    const dx = e.changedTouches[0].clientX - from.x;
+    const dy = e.changedTouches[0].clientY - from.y;
+    from = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 1.8 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  });
   for (const b of document.querySelectorAll('[data-hero-add]')) {
     on(b, 'click', () => addFrom(b, current.name, b.dataset.heroAdd));
   }

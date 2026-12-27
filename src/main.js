@@ -56,27 +56,18 @@ let selected = findScent(DEFAULT_SCENT);
 let act = null;
 const dress = () => stage?.setScent(act === 'flora' ? findScent('Halo Flora') : selected);
 
-/**
- * On phones the stage stays pinned to the top of the screen while the collection scrolls beneath it, until the
- * closing section pushes it away. Returns false when the canvas is completely covered and need not be drawn.
- */
+/** False while the page completely covers the canvas, which then need not be drawn. */
 const list = $('.shop__list');
 const about = $('.about');
-const tools = $('.tools');
 const narrow = matchMedia('(max-width: 759px)');
-function dock() {
-  const end = about.getBoundingClientRect().top;
-  if (!stage || !narrow.matches) {
-    canvas.style.clipPath = canvas.style.zIndex = '';
-    return end + innerHeight * 0.45 > 0;
-  }
-  const line = parseFloat(getComputedStyle(tools).top);
-  const docked = list.getBoundingClientRect().top <= line + 1;
-  const cut = Math.max(0, Math.min(line, end));
-  canvas.style.zIndex = docked ? 2 : '';
-  canvas.style.clipPath = docked ? `inset(0 0 ${canvas.clientHeight - cut}px 0)` : '';
-  return cut > 0;
-}
+const uncovered = () =>
+  narrow.matches ? list.getBoundingClientRect().top > 0 : about.getBoundingClientRect().top + innerHeight * 0.45 > 0;
+
+/** The part of a phone's first screen, top to bottom, that the header and the controls leave to the bottles. */
+const heroRoom = () => ({
+  top: $('.head').getBoundingClientRect().bottom,
+  bottom: $(narrow.matches ? '.pane--hero h1' : '.hero__buy').offsetTop,
+});
 
 const scroll = createScroll({
   reducedMotion,
@@ -90,7 +81,7 @@ const scroll = createScroll({
     dress();
   },
   onTick: (time, dt) => {
-    const visible = dock();
+    const visible = uncovered();
     if (flat) {
       timeline.seek(progress); // the stage may still be warming up behind the page
       document.body.style.backgroundColor = timeline.state.backdrop;
@@ -128,7 +119,7 @@ async function prepare(loader) {
   try {
     const { createStage } = await import('./gl/stage.js');
     loader.to(40);
-    made = createStage(canvas, timeline.state, { reducedMotion, titleBox });
+    made = createStage(canvas, timeline.state, { reducedMotion, titleBox, heroRoom });
     timeline.seek(0);
     made.setScent(selected);
     await made.prepare((f) => loader.to(40 + f * 58));

@@ -16,6 +16,7 @@ import { NOTE_LIGHT } from '../data/notes.js';
 
 // Which part of the timeline's state says that an act is showing.
 const SHOWN = { halo: 'isHalo', stone: 'isStone', flora: 'isFlora', ritual: 'isRitual', collection: 'isCollection' };
+const TALLEST = 5.06; // the 100 ml bottle, capped
 const AWAY = 9; // far enough to clear the frame
 const { clamp, lerp, smootherstep, smoothstep } = THREE.MathUtils;
 
@@ -39,9 +40,10 @@ function images(root) {
 
 /**
  * The single persistent canvas. Throws if WebGL is unavailable; the shop works without it.
- * `titleBox` returns the Halo Flora title's rectangle, which petals must not cover.
+ * `titleBox` returns the Halo Flora title's rectangle, which petals must not cover, and `heroRoom` the top and
+ * bottom of the space a phone's first screen has for the bottles.
  */
-export function createStage(canvas, state, { reducedMotion, titleBox }) {
+export function createStage(canvas, state, { reducedMotion, titleBox, heroRoom }) {
   const quality = createQuality(() => resize());
   const { full } = quality;
   // The scene is antialiased in its own buffer, then finished onto the canvas.
@@ -150,6 +152,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
   const rim = new THREE.Color();
   const opening = { value: 1 }; // 0 to 1 as the first scene rises
 
+  let room = null;
   let width = 0;
   let height = 0;
   function resize() {
@@ -160,6 +163,7 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     renderer.transmissionResolutionScale = quality.detail ? 0.6 : 0.4; // only the liquid is seen through it
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    room = heroRoom();
     for (const part of [scenery, floor, post]) part.resize(canvas.width, canvas.height, quality.detail);
   }
   const observer = new ResizeObserver(resize);
@@ -206,13 +210,18 @@ export function createStage(canvas, state, { reducedMotion, titleBox }) {
     const portrait = width < height;
     // On tall screens the collection keeps only the top of the frame for the bottle.
     const docked = portrait ? state.solo : 0;
-    const distance = state.z * Math.max(1, 0.78 / camera.aspect) * (1 + (0.42 + 0.5 * focus.value) * docked + (portrait ? 0.14 * state.isRitual : 0)) + (1 - opening.value) * 2.4;
+    let distance = state.z * (portrait ? Math.max(1.6, 0.78 / camera.aspect) : 1) * (1 + (0.42 + 0.5 * focus.value) * docked + (portrait ? 0.14 * state.isRitual : 0)) + (1 - opening.value) * 2.4;
+    // On phones the first act fits the bottles between the header and the controls.
+    const fit = portrait || height < 500 ? state.isHalo : 0;
+    const unit = (d) => height / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (fit) distance *= lerp(1, Math.max(1, (TALLEST * unit(distance)) / (0.92 * (room.bottom - room.top))), fit);
     aim.set(0, state.ty, 0);
     camera.position.set(state.x + pointer.x * 0.35, state.y - pointer.y * 0.2, distance);
     camera.lookAt(aim);
     // Wide frames slide the subject beside the copy; tall ones lift it above.
     const dx = portrait ? 0 : -state.side * width * 0.5;
-    const dy = portrait ? height * lerp(state.side ? 0.2 : 0.07, 0.28, docked) : 0;
+    let dy = portrait ? height * lerp(state.side ? (height < 720 ? 0.15 : 0.18) : 0.07, 0.28, docked) : 0;
+    if (fit) dy = lerp(dy, height / 2 - (room.top + room.bottom) / 2 - (TALLEST / 2 - state.ty) * unit(distance), fit);
     camera.setViewOffset(width, height, dx, dy, width, height);
     camera.updateMatrixWorld();
     return portrait;
