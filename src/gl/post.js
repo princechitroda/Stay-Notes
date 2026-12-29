@@ -50,7 +50,7 @@ export function createPost({ samples }) {
   const finish = createPass({
     fragmentShader: FINISH,
     toCanvas: true,
-    uniforms: { uSource: { value: target.texture }, uGlow: { value: mips[0].up.texture }, uBloom: { value: 0 }, uGrain: { value: 0.036 }, uFrame: { value: 0 } },
+    uniforms: { uSource: { value: target.texture }, uGlow: { value: mips[0].up.texture }, uBloom: { value: 0 }, uGrain: { value: 0.016 }, uFrame: { value: 0 } },
   });
   const texel = (pass, t) => pass.uniforms.uTexel.value.set(1 / t.width, 1 / t.height);
 
