@@ -1,22 +1,18 @@
-/* Registered so they can be animated. */
-@property --open { syntax: '<number>'; inherits: true; initial-value: 0; }
-
 :root {
   --obsidian: #0b0908;
-  --amber: #e8a862;
   --gold: #d4a14a;
-  --blush: #e8b8b8;
   --sand: #efe7dc;
   --ink: #181412;
+  --page: #f8f4ee;
 
   --serif: 'Cormorant Garamond', Georgia, serif;
   --sans: 'Montserrat', system-ui, sans-serif;
-  --track: 0.22em;
 
-  --display: clamp(3rem, 8.5vw, 8rem);
-  --title: clamp(2.4rem, 5vw, 4.8rem);
-  --verse: clamp(1.5rem, 2.6vw, 2.5rem);
+  --display: clamp(3rem, 6.6vw, 6.5rem);
+  --title: clamp(2.125rem, 3.6vw, 3.25rem);
   --gutter: clamp(20px, 5vw, 80px);
-  --hairline: color-mix(in srgb, currentColor 24%, transparent);
+  --space: clamp(80px, 12vw, 160px);
+  --hairline: color-mix(in srgb, var(--ink) 16%, transparent);
+  --quiet: color-mix(in srgb, var(--ink) 74%, transparent);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }

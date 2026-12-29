@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 
-const MAGNETS = '.head a, .head button, .pill button, .hero__buy .btn, .foot a';
+const MAGNETS = '.head a, .head button, .pick button, .foot a';
 const CONTROLS = 'a, button';
 
 /** A gold ring that trails the real cursor and leans towards controls. Only for a mouse, and only with motion on. */

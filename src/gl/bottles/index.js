@@ -58,7 +58,7 @@ function absorption(scent, target = new THREE.Vector3()) {
 export function createBottles({ full, behind }) {
   const grain = paperGrain();
   const metals = { steel: steel(), black: obsidian() };
-  const surroundings = { uBehind: { value: behind }, uGlow: { value: new THREE.Color() } };
+  const surroundings = { uBehind: { value: behind }, uGlow: { value: new THREE.Color('#ffe9cf').multiplyScalar(0.12) } };
   const make = (build, label) => {
     const uAbsorb = { value: new THREE.Vector3() };
     const bottle = build({ label, grain, metals, full, shared: { ...surroundings, uAbsorb } });
@@ -92,9 +92,5 @@ export function createBottles({ full, behind }) {
       travel.wear(scent);
     },
     step: (dt) => all.forEach((b) => b.step(dt)),
-    /** The light that shines through the liquid, besides the backdrop it sees for itself. */
-    light(glowColor, glow) {
-      surroundings.uGlow.value.copy(glowColor).multiplyScalar(glow);
-    },
   };
 }

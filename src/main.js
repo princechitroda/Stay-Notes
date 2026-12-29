@@ -2,151 +2,111 @@ import '@fontsource/cormorant-garamond/300.css';
 import '@fontsource/cormorant-garamond/400.css';
 import '@fontsource/cormorant-garamond/300-italic.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
-import '@fontsource/montserrat/300.css';
 import '@fontsource/montserrat/400.css';
 import '@fontsource/montserrat/500.css';
 // Used only inside the printed labels.
 import '@fontsource/jost/latin-400.css';
 import '@fontsource/jost/latin-500.css';
 import '@fontsource/belleza/latin-400.css';
-import 'lenis/dist/lenis.css';
 import './styles/tokens.css';
 import './styles/site.css';
 import gsap from 'gsap';
-import { DEFAULT_SCENT, findScent, scents } from './data/catalog.js';
 import { THEMES } from './data/themes.js';
 import { createBag } from './shop/bag.js';
-import { createShop } from './ui/shop.js';
+import { createShop, picture } from './ui/shop.js';
 import { createClips } from './ui/clips.js';
 import { createLoader } from './ui/loader.js';
 import { createCursor } from './ui/cursor.js';
-import { splitWords } from './ui/words.js';
-import { createTimeline } from './scroll/timeline.js';
-import { createScroll } from './scroll/controller.js';
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
-const canvas = $('#stage');
+const hero = $('.hero');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const timeline = createTimeline();
+const upright = matchMedia('(max-width: 759px), (orientation: portrait)');
 let stage = null;
-let flat = false; // no WebGL: the page's own background stands in for the scene
-let progress = 0;
+let selected = null;
 
-document.querySelectorAll('.pane .quote, #manifesto').forEach(splitWords);
+/** The part of the first screen, top to bottom, that the header and the words leave to the bottles. */
+const room = () => ({ top: $('.head').offsetHeight, bottom: $(upright.matches ? '.hero h1' : '.hero__copy').offsetTop - 12 });
 
-let selected = findScent(DEFAULT_SCENT);
-let act = null;
-let settled = 0;
+/** Bring `el` to the top of the screen, or `below` pixels under it. The page itself scrolls as any other does. */
+function scrollTo(el, { below = 0, immediate = false } = {}) {
+  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - below, behavior: immediate || reducedMotion ? 'instant' : 'smooth' });
+}
 
-/** False once the shop completely covers the canvas, which then need not be drawn. Its top corners are rounded. */
-const sheet = $('.shop');
-const uncovered = () => sheet.getBoundingClientRect().top > -30;
-const narrow = matchMedia('(max-width: 759px)');
-
-/** The part of a small first screen, top to bottom, that the header and the controls leave to the bottles. */
-const heroRoom = () => ({
-  top: $('.head').getBoundingClientRect().bottom,
-  bottom: $(narrow.matches ? '.pane--hero h1' : '.hero__buy').offsetTop,
-});
-
-/** The perfumes one step either side of the chosen one. */
-const neighbours = () => [1, -1].map((by) => scents[(scents.indexOf(selected) + by + scents.length) % scents.length]);
-
-const scroll = createScroll({
-  reducedMotion,
-  onProgress: (p) => {
-    progress = p;
-    timeline.seek(p);
-    root.toggleAttribute('data-shop', sheet.getBoundingClientRect().top < innerHeight * 0.9);
-  },
-  onAct: (id) => {
-    act = id;
-    root.dataset.act = id;
-  },
-  onTick: (time, dt) => {
-    const visible = uncovered();
-    if (flat) {
-      timeline.seek(progress); // the stage may still be warming up behind the page
-      document.body.style.backgroundColor = act === 'halo' ? THEMES[selected.name].base : timeline.state.backdrop;
-    }
-    if (stage && visible) stage.render(time, dt);
-  },
-});
+/** Without WebGL a photograph of the chosen perfume stands in for the bottles. */
+function drawFlat() {
+  if (root.dataset.flat !== undefined) hero.style.setProperty('--picture', `url("${picture(selected.name, 'paper')}")`);
+}
 
 const cursor = createCursor({ reducedMotion });
 const shop = createShop({
   bag: createBag(),
-  scroll,
+  scrollTo,
   onScent: (scent) => {
     selected = scent;
+    hero.style.setProperty('--paper', THEMES[scent.name].paper);
     stage?.setScent(scent);
-    // Only once the visitor pauses: in quick steps every perfume passed would queue ahead of the one wanted.
-    clearTimeout(settled);
-    settled = setTimeout(() => act === 'halo' && stage?.anticipate(neighbours()), 500);
+    drawFlat();
   },
   onDialog: cursor.raise,
 });
-
 const clips = createClips($('#photos'), { reducedMotion });
 
-const reveal = new IntersectionObserver(
-  ([entry]) => {
-    if (!entry.isIntersecting) return;
-    reveal.disconnect();
-    gsap.to(entry.target, { '--show': 1, duration: reducedMotion ? 0 : 1.8, ease: 'power1.out' });
-  },
-  { threshold: 0.4 },
-);
-reveal.observe($('#manifesto'));
+// The header is part of the first screen until the page moves.
+const onScroll = () => root.toggleAttribute('data-moved', scrollY > 8);
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
-/** Load and warm the 3D stage. Without WebGL the backdrop colour still follows the story and the shop still sells. */
+// The bottles are only drawn while they can be seen.
+let visible = true;
+const seen = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+seen.observe(hero);
+const tick = (time, delta) => {
+  if (stage && visible) stage.render(time, Math.min(delta / 1000, 0.1));
+};
+gsap.ticker.add(tick);
+gsap.ticker.lagSmoothing(0);
+
+/** Load and warm the 3D stage. */
 async function prepare(loader) {
   let made = null;
   try {
     const { createStage } = await import('./gl/stage.js');
     loader.to(40);
-    made = createStage(canvas, timeline.state, { reducedMotion, heroRoom });
-    timeline.seek(0);
+    made = createStage($('#stage'), { reducedMotion, room });
     made.setScent(selected);
     await made.prepare((f) => loader.to(40 + f * 58));
     stage = made;
     stage.setScent(selected); // it may have been changed meanwhile
-    document.body.style.backgroundColor = '';
-    // The second scene is made once the opening has played, or at once if the visitor is already on the move.
-    setTimeout(() => stage.finish().then(() => stage.anticipate(neighbours())), 1200);
   } catch (error) {
     console.warn('3D stage unavailable', error);
     made?.dispose();
   }
-  flat = !stage;
-  root.toggleAttribute('data-flat', flat);
-  timeline.seek(progress);
 }
 
-const PATIENCE = 8000; // ms before the shop opens without waiting for the stage, which joins when it is ready
+const PATIENCE = 6000; // ms before the shop opens without waiting for the stage, which joins when it is ready
+function showStage() {
+  root.toggleAttribute('data-flat', !stage);
+  drawFlat();
+}
 
 async function open() {
   const loader = createLoader($('#loader'), { reducedMotion });
   loader.to(18);
-  scroll.pause();
-  await Promise.race([prepare(loader), new Promise((late) => setTimeout(late, PATIENCE))]);
-  flat = !stage;
+  const ready = prepare(loader).then(showStage);
+  await Promise.race([ready, new Promise((late) => setTimeout(late, PATIENCE))]);
+  showStage();
   loader.finish();
-  scroll.resume();
-  // The set lights up and the headline arrives as the counter clears.
-  const still = reducedMotion ? 0 : 1;
-  if (stage && still) gsap.fromTo(stage.opening, { value: 0 }, { value: 1, duration: 2.6, ease: 'power3.out' });
-  gsap.to(root, { '--open': 1, duration: 0.9 * still, delay: 0.1 * still, ease: 'power2.out' });
 }
 open();
 
 import.meta.hot?.dispose(() => {
-  reveal.disconnect();
+  removeEventListener('scroll', onScroll);
+  seen.disconnect();
+  gsap.ticker.remove(tick);
   clips.dispose();
   shop.dispose();
   cursor.dispose();
-  scroll.dispose();
-  timeline.kill();
   stage?.dispose();
 });

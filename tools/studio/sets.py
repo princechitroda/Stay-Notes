@@ -188,7 +188,7 @@ def pacific():
     def rings(x, y): d = np.hypot((x - .2), (y - .5)); e = np.hypot(x + 9, y - 12); return -.55 + .1 * np.sin(d * 3.3) * np.exp(-d * .07) * (d > 2) + .05 * np.sin(e * 3.8) * np.exp(-e * .08) + .02 * fbm(x * .5, y * .5, 3, 2)
     sea(rings, water('#04233c', .035, .12, 1.4)); k = [rock(st, i + 5, .34, .6, 6, True) for i in range(3)]
     for i, (x, y, z, s) in enumerate([(-6.5, 5, -.7, 1.4), (7, 7.5, -.8, 1.9), (5.6, -3.2, -.9, .7), (-11, 17, -1, 3)]): copy(k[i % 3], (x, y, z), (0, 0, i * 2.1), s)
-    drops((-3, 3, -2, 1.6), FLAT, 130, 5); backdrop('#2a6f9a', '#04101f', 60, (-2, 20), .7, ('#6fa9cc', '#0b2236', .48)); world('night', .5, 1, tint='#8fc4ff'); softbox((-3, 13, 7), (0, 0, 1), 7, 380 if REACH['front'] else 1700, '#69b6ec'); softbox((-6, -6, 7), (0, 0, 2), 4, 270, '#dcebff')
+    drops((-3, 3, -2, 1.6), FLAT, 130, 5); backdrop('#2a6f9a', '#04101f', 60, (-2, 20), .7, ('#6fa9cc', '#0b2236', .48)); world('night', .5, 1, tint='#8fc4ff'); softbox((-3, 13, 7), (0, 0, 1), 7, 1700, '#69b6ec'); softbox((-6, -6, 7), (0, 0, 2), 4, 270, '#dcebff')
 @shot('Aqua Desire', '#9fdcd8')
 def aqua():
     st = stone('#9fa7a0', '#dcdcd0', 1.0, (.6, .3), .5, .3, wet=.4); slab(st, .2, 0, 3.4, 2.1, 1.7, 5, .08)
@@ -248,7 +248,7 @@ def nectar():
 
 # ---------- tabletops
 def table(m, y=(-9, 9)):
-    for i, c in enumerate(np.arange(y[0] - 2.05 * math.ceil(REACH['front'] / 2.05), y[1], 2.05)): box('board', (16 + REACH['side'], 1.0, .25), (.7 * math.sin(i * 3), c, -.25 - (.012 * (i % 3) if abs(c + .55) > 1.7 else 0)), m, .035)
+    for i, c in enumerate(np.arange(y[0], y[1], 2.05)): box('board', (16, 1.0, .25), (.7 * math.sin(i * 3), c, -.25 - (.012 * (i % 3) if abs(c + .55) > 1.7 else 0)), m, .035)
 def beans(h, mat, area, count, seed=3, layers=1):
     v = []; bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=28, radius=.5, location=(0, 0, -50)); o = bpy.context.object
     for p in o.data.vertices: c = p.co; g = math.exp(-((c.x - .05 * math.sin(c.y * 7)) ** 2) / .0016) if c.z > 0 else 0; p.co = (c.x * .74, c.y * 1.05, c.z * .36 - g * .09 if c.z > 0 else c.z * .62)
@@ -313,15 +313,14 @@ def cherry(m, stalk, loc, d, a, seed):
     for q in (o, s, s2): q.matrix_world = Matrix.Translation(loc) @ R @ Matrix.Scale(d, 4) @ q.matrix_world
 @shot('Millionaire')
 def million():
-    top = polished('#060505', '#161210', '#c8933c', .95, .012, .75, .05); f = REACH['front']; box('top', (20, 3.4 + f, .3), (0, .4 - f, -.3), top, .05); brass = Mat('gold', color='#e0a94a', metal=1, rough=.2); brass.set(normal=brass.bump(brass.noise(50, 3, .6, brass.pos((1, 30, 1))), .08, .005)); box('trim', (20, .05, .12), (0, -3.02 - 2 * f, -.24), brass, .02)
+    top = polished('#060505', '#161210', '#c8933c', .95, .012, .75, .05); box('top', (20, 3.4, .3), (0, .4, -.3), top, .05); brass = Mat('gold', color='#e0a94a', metal=1, rough=.2); brass.set(normal=brass.bump(brass.noise(50, 3, .6, brass.pos((1, 30, 1))), .08, .005)); box('trim', (20, .05, .12), (0, -3.02, -.24), brass, .02)
     def bar(loc, a, s=1): o = add('bar', [(-1.3, -.55, 0), (1.3, -.55, 0), (1.3, .55, 0), (-1.3, .55, 0), (-1.12, -.4, .5), (1.12, -.4, .5), (1.12, .4, .5), (-1.12, .4, .5)], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], brass, False); m = o.modifiers.new('b', 'BEVEL'); m.width = .05; m.segments = 4; o.location = loc; o.rotation_euler = (0, 0, a); o.scale = (s,) * 3
     for l, a in (((3.9, .9, 0), .35), ((3.8, 2.1, 0), .1), ((3.9, 1.5, .5), -.15), ((-4.0, 1.4, 0), -.4), ((-4.4, 2.5, 0), .15), ((-4.2, 2.0, .5), .5)): bar(l, a)
-    bokeh(('#ffb347', '#ffd48a', '#ff8a2a', '#fff0d0'), 170, (26, 60), (-26, 26), (-2, 16), (.22, .55), 2.6, 7, quiet=True); backdrop('#2a1807', '#070504', 60, (-6, 16), .5); world('night', .35, 2, tint='#ffe0b0'); softbox((-6, -5, 7), (0, 0, 2), 3.5, 370, '#fff0dc'); back = [softbox((5, 5, 6), (0, 0, 1.4), 3, 700, '#ffbe6a'), softbox((-3, 8, 5), (0, 0, 1.6), 3, 420, '#ffa94a')]
-    for o in back: o.visible_glossy = not REACH['front']   # a long polished top would mirror the lamps themselves
+    bokeh(('#ffb347', '#ffd48a', '#ff8a2a', '#fff0d0'), 170, (26, 60), (-26, 26), (-2, 16), (.22, .55), 2.6, 7); backdrop('#2a1807', '#070504', 60, (-6, 16), .5); world('night', .35, 2, tint='#ffe0b0'); softbox((-6, -5, 7), (0, 0, 2), 3.5, 370, '#fff0dc'); softbox((5, 5, 6), (0, 0, 1.4), 3, 700, '#ffbe6a'), softbox((-3, 8, 5), (0, 0, 1.6), 3, 420, '#ffa94a')
 @shot('Player')
 def player():
-    top = Mat('blackglass', color='#040407', rough=.06, spec=.7, coat=.5); top.set(rough=top.ramp(top.noise(1.4, 8, .7), [(.4, .03), (.75, .22)])); f = REACH['front']; box('top', (30, 7 + f, .3), (0, 3 - f, -.3), top, .05)
-    bokeh(('#ff3f9a', '#3aa0ff', '#7a4dff', '#ff8fd0', '#66e0ff'), 150, (24, 56), (-26, 26), (-1, 17), (.25, .6), 2.6, 11, quiet=True)
+    top = Mat('blackglass', color='#040407', rough=.06, spec=.7, coat=.5); top.set(rough=top.ramp(top.noise(1.4, 8, .7), [(.4, .03), (.75, .22)])); box('top', (30, 7, .3), (0, 3, -.3), top, .05)
+    bokeh(('#ff3f9a', '#3aa0ff', '#7a4dff', '#ff8fd0', '#66e0ff'), 150, (24, 56), (-26, 26), (-1, 17), (.25, .6), 2.6, 11)
     for x, z, w, c in ((-9, 6.5, 3.2, '#ff2f8e'), (8, 7.6, 3.6, '#2f8bff'), (1.5, 9.2, 2.4, '#7b45ff')): o = add('neon', [(-w, 24, z), (w, 24, z), (w, 24, z + .22), (-w, 24, z + .22)], [(0, 1, 2, 3)], glow(c, 5), False); o.location.x = x
     drops((-6, 6, -3, 3), FLAT, 200, 12, (.015, .06)); backdrop('#170d33', '#05040c', 60, (-6, 18), .6); world('night', .25, 0, tint='#b7a8ff'); softbox((-7, 3, 5), (0, 0, 2), 2.2, 760, '#ff4fa6', 5); softbox((7, 3, 5), (0, 0, 2), 2.2, 760, '#3f97ff', 5); softbox((-3, -9, 7), (0, 0, 2), 3.5, 300, '#f3efff')
 @shot('Intense aura')
@@ -338,17 +337,14 @@ def crystal(mat, loc, r, h, tilt, a, t):
     v.append((r * rr.uniform(-.25, .25), r * rr.uniform(-.25, .25), h * 1.12)); f = [(5, 4, 3, 2, 1, 0)] + [(k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k) for k in range(6)] + [(6 + k, 6 + (k + 1) % 6, 12) for k in range(6)]
     o = add('crystal', v, f, mat, False); o.location = loc; o.rotation_mode = 'QUATERNION'; d = Vector((math.cos(a) * t * .9, math.sin(a) * t * .9, 1)); o.rotation_quaternion = d.to_track_quat('Z', 'Y')
 
-# The second scene's set: no perfume's own, and near grey, so that each can tint it. One 100 ml bottle stands on it.
-STAGE = 'Atelier'
-@shot(STAGE)
-def atelier():
-    st = stone('#12100f', '#4a443f', 1.0, (.95, .7), .9, .45); r = random.Random(8)
-    slab(st, 0, .1, 2.15, 1.55, 1.05, 31, .13, 0, 4.5); low = slab(st, -.5, .5, 4.6, 2.7, 1.2, 37, .1, .02, 5); low.location.z = -1.0; ground(lambda x, y: -2.1 + .1 * fbm(x * .8, y * .8, 6, 9), st, (-18, 18), (-10, 8), (900, 700))
-    k = [rock(st, i + 40, .34, .66, 6, True) for i in range(3)]
-    for i, (x, y, z, s) in enumerate([(-3.6, -.6, -.85, .34), (-2.9, -1.1, -.9, .17), (3.1, -.3, -.85, .3), (-6.6, 1.6, -1.8, 1.2), (6.2, 1.4, -1.8, 1.0), (-5.6, -2.2, -2.0, .4), (4.6, -2.6, -2.0, .3)]): copy(k[i % 3], (x, y, z), (i, i * .6, i * 1.9), s)
-    w = plaster('#3b3632', '#6a625b'); wall(w, 6.2); d = (.72, .62, -.42); sun(d, 11, '#fff0dc', 1.0)
-    # A tall window out of shot, and a branch in front of it.
-    c = Vector((0, 5, 3.4)) - Vector(d).normalized() * 16; q = Vector(d).to_track_quat('-Z', 'Y').to_matrix().to_4x4(); m = Mat('frame', color='#050505', rough=1)
-    from mathutils import Matrix
-    for X, Y, W, H in ((-12.6, 0, 10, 24), (12.6, 0, 10, 24), (0, 12.2, 5, 8), (0, -12.6, 5, 8), (0, 0, .16, 8), (0, 1.5, 3, .13), (0, -1.6, 3, .13)): o = add('frame', [(-W, -H, 0), (W, -H, 0), (W, H, 0), (-W, H, 0)], [(0, 1, 2, 3)], m, False); o.matrix_world = Matrix.Translation(c) @ q @ Matrix.Translation((X, Y, 0)); o.visible_camera = o.visible_glossy = o.visible_diffuse = False
-    leaves_gobo(d, (0, 5, 3.4), 13, 52, 4.5, 16); smoke('#b8b0a8', 4.6, .12, 2, .2); world('studio', .14, 1, seen='#050505'); softbox((-6, -5, 6), (0, 0, 0), 4, 900, '#fff6ec'); softbox((5, 4, 6), (0, 0, .5), 3, 900, '#ffffff')
+# ---------- the shop and the first screen: every perfume on the same sheet of paper
+def calm(color, wide=False):
+    """Paper that curves up behind the bottles, in low sun through leaves. `wide` is the empty sheet for the first screen."""
+    m = Mat('paper', color=color, rough=.95, spec=.15); m.set(normal=m.bump(m.noise(90, 4, .7), .06, .01)); start, bend, v, f = (3, 4.0, [], []) if not wide else (1.5, 11.0, [], [])
+    line = [(-26, 0), (start, 0)] + [(start + bend * math.sin(a), bend - bend * math.cos(a)) for a in np.linspace(.03, math.pi / 2, 48)] + [(start + bend, 40)]
+    for y, z in line: v += [(-60, y, z), (60, y, z)]
+    for i in range(len(line) - 1): f.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    add('paper', v, f, m)
+    world('interior', .34, 1, tint='#fff1e2'); d = (.74, .6, -.5); sun(d, 4.2, '#ffe9cf', 4.5 if wide else 2.0); softbox((-6, -7, 7), (0, 0, 2), 5, 210, '#fff7ee')
+    if wide: leaves_gobo(d, (4.6, 7, 5.6), 10, 41, 4.4, 34)
+    else: leaves_gobo(d, (.6, 5, 4.6), 10, 41, 3.6, 12)

@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { scents, searchScents } from '../src/data/catalog.js';
 import { createBag } from '../src/shop/bag.js';
-import { ACTS, BLEND, copyPresence, storyProgress } from '../src/scroll/acts.js';
 import { NOTES, NOTE_KEYS } from '../src/data/notes.js';
 import { THEMES } from '../src/data/themes.js';
 import { KINDS } from '../src/data/kinds.js';
 import { pictureName } from '../src/data/pictures.js';
-import { PLATES, plateFor, STAGE, STAGES } from '../src/data/plates.js';
+import { PLATES, plateFor } from '../src/data/plates.js';
 import { createQuality, firstStep, ladder } from '../src/gl/quality.js';
 
 // Copied verbatim from the original single-file site: name, 20 ml price, 100 ml price.
@@ -48,32 +46,21 @@ test('order goes to the Stay Note number with the original wording', () => {
   assert.equal(url.searchParams.get('text'), 'Hi Stay Note, I want to order:\nChill Wave 20 ml x 1\nTotal ₹349');
 });
 
-test('story progress meets every act boundary and stays in range', () => {
-  const tops = [0, 100, 300];
-  tops.forEach((t, i) => assert.equal(storyProgress(t, tops, 2000), ACTS[i].from));
-  assert.equal(storyProgress(2000, tops, 2000), 1);
-  assert.equal(storyProgress(-50, tops, 2000), 0);
-  assert.equal(storyProgress(9999, tops, 2000), 1);
-});
+/** WCAG contrast between two colours. */
+function contrast(a, b) {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
 
-test('copy arrives with its act and is gone before the scene travels', () => {
-  for (const act of ACTS) {
-    const release = act.to - 0.3 * (act.to - act.from);
-    assert.equal(copyPresence(act.from + 0.001, act, release), 1, `${act.id} is readable on arrival`);
-    if (act.from) assert.equal(copyPresence(act.from - BLEND / 2, act, release), 0, `${act.id} waits for the scene`);
-    if (act.to < 1) assert.equal(copyPresence(act.to - BLEND / 2, act, release), 0, `${act.id} has left`);
-  }
-  assert.equal(copyPresence(1, ACTS.at(-1), 0.99), 1);
-});
-
-test('every perfume has words and colours of its own', () => {
+test('every perfume has words and a paper of its own, pale enough to read on', () => {
   assert.deepEqual(Object.keys(THEMES).sort(), scents.map((s) => s.name).sort());
   for (const [name, t] of Object.entries(THEMES)) {
     assert.ok(t.mood.length > 3 && t.mood.length <= 26, `${name}: "${t.mood}" fits under the name`);
-    for (const key of ['base', 'edge', 'spill', 'rim', 'wash']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
-    assert.ok(t.shade >= 0 && t.shade <= 1.4, name);
+    for (const key of ['base', 'paper']) assert.match(t[key], /^#[0-9a-f]{6}$/i, `${name} ${key}`);
+    assert.ok(contrast(t.paper, '#181412') > 7, `${name} ${contrast(t.paper, '#181412').toFixed(1)}`);
   }
-  assert.equal(new Set(Object.values(THEMES).map((t) => t.mood)).size, scents.length);
+  for (const key of ['mood', 'paper']) assert.equal(new Set(Object.values(THEMES).map((t) => t[key])).size, scents.length, key);
 });
 
 /** Width and height from the header of a lossy webp file. */
@@ -83,18 +70,13 @@ function webpSize(url) {
   return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
 }
 
-test('every perfume has its own set, in both shapes, as light as it should be', () => {
-  const seen = new Set();
-  for (const name of [...scents.map((s) => s.name), STAGE]) {
-    for (const [shape, { pixels, width, height }] of Object.entries(name === STAGE ? STAGES : PLATES)) {
-      const url = new URL(`../src/assets/scenes/${pictureName(name)}-${shape}.webp`, import.meta.url);
-      assert.deepEqual(webpSize(url), pixels, `${name} ${shape}`);
-      assert.ok(Math.abs(pixels[0] / pixels[1] - width / height) < 0.01, `${shape} is not stretched`);
-      assert.ok(statSync(url).size < 260e3, `${name} ${shape} is ${statSync(url).size} bytes`);
-      seen.add(createHash('sha1').update(readFileSync(url)).digest('hex'));
-    }
+test('the backdrop comes in both shapes, as light as it should be', () => {
+  for (const [shape, { pixels, width, height }] of Object.entries(PLATES)) {
+    const url = new URL(`../src/assets/backdrop/${shape}.webp`, import.meta.url);
+    assert.deepEqual(webpSize(url), pixels, shape);
+    assert.ok(Math.abs(pixels[0] / pixels[1] - width / height) < 0.01, `${shape} is not stretched`);
+    assert.ok(statSync(url).size < 40e3, `${shape} is ${statSync(url).size} bytes`);
   }
-  assert.equal(seen.size, scents.length * 2 + 2);
   assert.equal(plateFor(390, 844), 'tall');
   assert.equal(plateFor(1280, 720), 'wide');
 });
@@ -102,7 +84,7 @@ test('every perfume has its own set, in both shapes, as light as it should be', 
 test('every perfume has its pictures and exactly one quick filter', () => {
   assert.deepEqual(Object.values(KINDS).flat().sort(), scents.map((s) => s.name).sort());
   for (const { name } of scents) {
-    for (const size of ['small', 'large']) {
+    for (const size of ['paper', 'small', 'large']) {
       assert.ok(existsSync(new URL(`../src/assets/products/${pictureName(name)}-${size}.webp`, import.meta.url)), `${name} ${size}`);
     }
   }

@@ -13,11 +13,6 @@ float vnoise(vec3 p) {
     mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1)), f.x), f.y),
     f.z);
 }
-float fbm(vec3 p) {
-  float sum = 0.0, amp = 0.5;
-  for (int i = 0; i < FBM_OCTAVES; i++) { sum += amp * vnoise(p); p = p * 2.03 + 17.0; amp *= 0.5; }
-  return sum;
-}
 `;
 
 // Reads the baked studio in a world direction.
